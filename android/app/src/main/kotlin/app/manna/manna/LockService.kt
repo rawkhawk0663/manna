@@ -48,13 +48,12 @@ class LockService : Service() {
         }
     }
 
+    private fun tr(german: String, english: String) = LockStore.tr(this, german, english)
+
     override fun onBind(intent: Intent?) = null
 
     override fun onCreate() {
         super.onCreate()
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(RUNNING, "Sperre läuft", NotificationManager.IMPORTANCE_LOW))
-        nm.createNotificationChannel(NotificationChannel(WARNING, "Hinweise", NotificationManager.IMPORTANCE_HIGH))
         thread = HandlerThread("sperre").apply { start() }
         handler = Handler(thread.looper)
         registerReceiver(screen, IntentFilter().apply {
@@ -64,6 +63,10 @@ class LockService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Hier und nicht in onCreate, damit die Namen einem Sprachwechsel folgen.
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(RUNNING, tr("Sperre läuft", "Lock is running"), NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(WARNING, tr("Hinweise", "Reminders"), NotificationManager.IMPORTANCE_HIGH))
         // Android verlangt die Benachrichtigung sofort, auch wenn der Dienst gleich wieder endet.
         val n = running(Permissions.ready(this))
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -121,7 +124,7 @@ class LockService : Service() {
             shownLeft = left
             nm.notify(1, running(true))
         }
-        if (reading && LockRules.isFree(s, now)) nm.notify(3, note("Fertig gelesen", "Deine Apps sind jetzt offen", 30_000))
+        if (reading && LockRules.isFree(s, now)) nm.notify(3, note(tr("Fertig gelesen", "Reading done"), tr("Deine Apps sind jetzt offen", "Your apps are open now"), 30_000))
         return s
     }
 
@@ -164,18 +167,18 @@ class LockService : Service() {
     private fun running(ready: Boolean): Notification = Notification.Builder(this, RUNNING)
         .setSmallIcon(R.drawable.ic_notify)
         .setContentTitle(when {
-            !ready -> "Der Sperre fehlt eine Freigabe"
-            shownLeft > 0 -> "Lesezeit läuft: noch $shownLeft Min"
-            else -> "Sperre ist aktiv"
+            !ready -> tr("Der Sperre fehlt eine Freigabe", "The lock is missing a permission")
+            shownLeft > 0 -> tr("Lesezeit läuft: noch $shownLeft Min", "Reading: $shownLeft min to go")
+            else -> tr("Sperre ist aktiv", "The lock is on")
         })
-        .setContentText(if (ready) null else "Antippen, um sie wieder einzurichten")
+        .setContentText(if (ready) null else tr("Antippen, um sie wieder einzurichten", "Tap to set it up again"))
         .setContentIntent(openManna())
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .build()
 
     private fun warn() = getSystemService(NotificationManager::class.java)
-        .notify(2, note("Noch 1 Minute frei", "Danach öffnet sich Manna zum Lesen", LockRules.WARN_MS))
+        .notify(2, note(tr("Noch 1 Minute frei", "1 minute left"), tr("Danach öffnet sich Manna zum Lesen", "Then Manna opens for reading"), LockRules.WARN_MS))
 
     private fun note(title: String, text: String, ms: Long): Notification = Notification.Builder(this, WARNING)
         .setSmallIcon(R.drawable.ic_notify)

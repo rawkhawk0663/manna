@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'bible.dart';
+import 'l10n.dart';
 import 'lock.dart';
 import 'marks.dart';
 import 'search_page.dart';
@@ -26,7 +27,7 @@ class LibraryPage extends StatefulWidget {
 }
 
 class _LibraryPageState extends State<LibraryPage> {
-  late Translation _translation = Translation.of(widget.current.id);
+  late Translation _translation = Translation.of(widget.current.id).matching;
   late final int _here = bookOf(widget.current.id);
   late bool _new = _here < 0 || _here >= firstNew;
 
@@ -34,7 +35,7 @@ class _LibraryPageState extends State<LibraryPage> {
   Widget build(BuildContext context) {
     final showNew = _new || _translation.onlyNew;
     return Scaffold(
-      appBar: AppBar(title: const Text('Bibel')),
+      appBar: AppBar(title: Text(tr('Bibel', 'Bible'))),
       body: ListView(
         padding: EdgeInsets.fromLTRB(24, 8, 24, 24 + MediaQuery.viewPaddingOf(context).bottom),
         children: [
@@ -43,7 +44,7 @@ class _LibraryPageState extends State<LibraryPage> {
             borderRadius: BorderRadius.circular(12),
             child: ListTile(
               leading: Icon(Icons.search, color: context.ink),
-              title: Text('Wort oder Stelle suchen', style: sans(17, color: context.ink)),
+              title: Text(tr('Wort oder Stelle suchen', 'Search for a word or passage'), style: sans(17, color: context.ink)),
               onTap: () => _push(SearchPage(translation: _translation, onOpen: widget.onLook)),
             ),
           ),
@@ -51,7 +52,7 @@ class _LibraryPageState extends State<LibraryPage> {
             contentPadding: const EdgeInsets.symmetric(horizontal: 16),
             minTileHeight: 60,
             leading: const Icon(Icons.bookmark, color: MannaColors.ribbon),
-            title: Text('Lesezeichen', style: sans(17, color: context.ink)),
+            title: Text(tr('Lesezeichen', 'Bookmarks'), style: sans(17, color: context.ink)),
             trailing: ValueListenableBuilder(
               valueListenable: widget.lock,
               builder: (context, info, _) => Text('${info.bookmarks.length}', style: sans(17, strong: true, color: context.ink)),
@@ -59,14 +60,7 @@ class _LibraryPageState extends State<LibraryPage> {
             onTap: () => _push(MarksPage(lock: widget.lock, onOpen: widget.onLook)),
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final t in Translation.values)
-                Choice(label: t.label, on: t == _translation, onTap: () => setState(() => _translation = t)),
-            ],
-          ),
+          TranslationRow(chosen: _translation, onChoose: (t) => setState(() => _translation = t)),
           const SizedBox(height: 4),
           Text(_translation.note, style: sans(15, color: context.muted)),
           if (!_translation.onlyNew) ...[
@@ -75,8 +69,8 @@ class _LibraryPageState extends State<LibraryPage> {
               spacing: 8,
               runSpacing: 4,
               children: [
-                Choice(label: 'Altes Testament', on: !showNew, onTap: () => setState(() => _new = false)),
-                Choice(label: 'Neues Testament', on: showNew, onTap: () => setState(() => _new = true)),
+                Choice(label: tr('Altes Testament', 'Old Testament'), on: !showNew, onTap: () => setState(() => _new = false)),
+                Choice(label: tr('Neues Testament', 'New Testament'), on: showNew, onTap: () => setState(() => _new = true)),
               ],
             ),
           ],
@@ -96,7 +90,7 @@ class _LibraryPageState extends State<LibraryPage> {
     final b = books[i];
     final id = bookId(_translation, i);
     return ExpansionTile(
-      key: PageStorageKey(b.name),
+      key: PageStorageKey(b.german),
       tilePadding: EdgeInsets.zero,
       minTileHeight: 60,
       shape: const Border(),
@@ -110,7 +104,7 @@ class _LibraryPageState extends State<LibraryPage> {
         TextButton(
           style: TextButton.styleFrom(padding: EdgeInsets.zero),
           onPressed: () => widget.onOpen(id),
-          child: const Text('Beim letzten Vers weiterlesen'),
+          child: Text(tr('Beim letzten Vers weiterlesen', 'Continue from the last verse')),
         ),
         const SizedBox(height: 4),
         Wrap(
@@ -126,7 +120,7 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   Widget _chapter(BuildContext context, Book b, int c, bool here, VoidCallback open) => Semantics(
-        label: '${b.name}, Kapitel $c',
+        label: '${b.name}, ${tr('Kapitel', 'chapter')} $c',
         button: true,
         excludeSemantics: true,
         onTap: open,

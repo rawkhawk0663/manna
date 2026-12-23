@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'bible.dart';
+import 'l10n.dart';
 import 'lock.dart';
 import 'story.dart';
 import 'theme.dart';
@@ -15,7 +16,7 @@ class Mark {
   final int verse;
 
   factory Mark.of(Story story, Verse v) =>
-      Mark(Translation.of(story.id), bookNamed(v.book), v.chapter, int.parse(v.number.split('–').first));
+      Mark(Translation.of(story.id), v.book, v.chapter, int.parse(v.number.split('–').first));
 
   /// Gespeichert als «l12/43:3:16».
   static Mark? parse(String s) {
@@ -28,7 +29,7 @@ class Mark {
   String toString() => '${bookId(translation, book)}:$chapter:$verse';
 
   bool marks(Verse v) {
-    if (bookNamed(v.book) != book || v.chapter != chapter) return false;
+    if (v.book != book || v.chapter != chapter) return false;
     final n = v.number.split('–').map(int.parse);
     return verse >= n.first && verse <= n.last;
   }
@@ -62,7 +63,7 @@ class _MarksPageState extends State<MarksPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Lesezeichen')),
+        appBar: AppBar(title: Text(tr('Lesezeichen', 'Bookmarks'))),
         body: ValueListenableBuilder(
           valueListenable: widget.lock,
           builder: (context, info, _) {
@@ -71,7 +72,10 @@ class _MarksPageState extends State<MarksPage> {
               return Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Noch keine Lesezeichen. Tippe beim Lesen oben auf das Bändchen. Im ganzen Kapitel tippst du auf den Vers.',
+                  tr(
+                    'Noch keine Lesezeichen. Tippe beim Lesen oben auf das Bändchen. Im ganzen Kapitel tippst du auf den Vers.',
+                    'No bookmarks yet. Tap the ribbon at the top while reading. In the whole-chapter view, tap the verse.',
+                  ),
                   style: sans(18, color: context.muted),
                 ),
               );
@@ -87,7 +91,9 @@ class _MarksPageState extends State<MarksPage> {
       );
 
   Widget _tile(BuildContext context, Mark m) {
-    final id = bookId(m.translation, m.book);
+    // Lesezeichen aus der anderen Sprache erscheinen in der üblichen Übersetzung.
+    final t = m.translation.matching;
+    final id = bookId(t, m.book);
     return FutureBuilder(
       key: ValueKey('$m'),
       future: _books[id] ??= Story.load(id),
@@ -96,18 +102,18 @@ class _MarksPageState extends State<MarksPage> {
         final verse = story?.verses.where(m.marks).firstOrNull;
         return ListTile(
           contentPadding: const EdgeInsets.fromLTRB(24, 8, 12, 8),
-          title: Text(verse?.text ?? '', maxLines: 3, overflow: TextOverflow.ellipsis, style: serif(18, color: context.ink, height: 1.4)),
+          title: Text(verse?.text ?? (story == null ? '' : tr('Diesen Vers gibt es hier nicht.', 'This translation does not have this verse.')), maxLines: 3, overflow: TextOverflow.ellipsis, style: serif(18, color: context.ink, height: 1.4)),
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              verse == null ? '' : '${story!.reference(verse)}, ${m.translation.label}',
+              '${verse == null ? place(m.book, m.chapter, m.verse) : story!.reference(verse)}, ${t.label}',
               style: sans(15, color: context.muted),
             ),
           ),
           trailing: IconButton(
-            tooltip: 'Lesezeichen entfernen',
+            tooltip: tr('Lesezeichen entfernen', 'Remove bookmark'),
             icon: const Icon(Icons.bookmark, color: MannaColors.ribbon),
-            onPressed: verse == null ? null : () => _remove(context, story!, verse),
+            onPressed: () => _remove(context, m),
           ),
           onTap: () => widget.onOpen(id, chapter: m.chapter, verse: m.verse),
         );
@@ -115,14 +121,14 @@ class _MarksPageState extends State<MarksPage> {
     );
   }
 
-  void _remove(BuildContext context, Story story, Verse verse) {
+  void _remove(BuildContext context, Mark m) {
     final before = widget.lock.value.marks;
-    widget.lock.toggleMark(story, verse);
+    widget.lock.saveMarks([for (final x in before) if (x != '$m') x]);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text('${story.reference(verse)} entfernt'),
-        action: SnackBarAction(label: 'Rückgängig', onPressed: () => widget.lock.saveMarks(before)),
+        content: Text('${place(m.book, m.chapter, m.verse)} ${tr('entfernt', 'removed')}'),
+        action: SnackBarAction(label: tr('Rückgängig', 'Undo'), onPressed: () => widget.lock.saveMarks(before)),
       ));
   }
 }

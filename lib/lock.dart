@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
+
 /// Stand der Sperre, wie ihn der Android-Teil meldet. Die Regeln selbst
 /// stehen nur dort (LockRules.kt).
 class LockInfo {
@@ -61,6 +63,9 @@ class LockInfo {
   /// Bewegte Landschaften: 0 wie das Handy (steht beim Stromsparen still), 1 immer, 2 nie.
   int get motion => _get('motion', 0);
 
+  /// 0 wie das Handy, 1 Deutsch, 2 Englisch.
+  int get language => _get('language', 0);
+
   bool get usage => _get('usage', false);
   bool get overlay => _get('overlay', false);
   bool get notify => _get('notify', false);
@@ -86,6 +91,12 @@ class Lock extends ValueNotifier<LockInfo> {
     });
   }
 
+  @override
+  set value(LockInfo info) {
+    english = isEnglish(info.language);
+    super.value = info;
+  }
+
   static const _channel = MethodChannel('manna/lock');
 
   Future<void> _call(String method, [Object? arguments]) async {
@@ -104,8 +115,8 @@ class Lock extends ValueNotifier<LockInfo> {
         'freeMinutes': ?freeMinutes,
       });
 
-  Future<void> look({bool? wholeChapter, int? textSize, int? theme, int? motion}) =>
-      _call('look', {'wholeChapter': ?wholeChapter, 'textSize': ?textSize, 'theme': ?theme, 'motion': ?motion});
+  Future<void> look({bool? wholeChapter, int? textSize, int? theme, int? motion, int? language}) =>
+      _call('look', {'wholeChapter': ?wholeChapter, 'textSize': ?textSize, 'theme': ?theme, 'motion': ?motion, 'language': ?language});
 
   Future<void> ask(String permission) => _channel.invokeMethod('ask', permission);
 

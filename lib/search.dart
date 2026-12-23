@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'package:flutter/services.dart';
 
 import 'bible.dart';
+import 'l10n.dart';
 
 /// Ein Vers für die Suche. [plain] ist der vereinfachte Text.
 class Entry {
@@ -14,7 +15,7 @@ class Entry {
   final String text;
   final String plain;
 
-  String get reference => '${books[book].name == 'Psalmen' ? 'Psalm' : books[book].name} $chapter,$number';
+  String get reference => place(book, chapter, number);
   int get verse => int.parse(number.split('–').first);
 }
 
@@ -96,7 +97,7 @@ class Index {
 }
 
 /// Kürzt lange Wörter hinten, damit «Hirte» auch «Hirt» findet.
-String loosen(String query) => plain(query).split(' ').map((w) => w.length < 4 ? w : w.replaceFirst(RegExp(r'(en|er|es|em|e|s|n|t)$'), '')).join(' ');
+String loosen(String query) => plain(query).split(' ').map((w) => w.length < 4 ? w : w.replaceFirst(RegExp(r'(ing|ed|en|er|es|em|e|s|n|t)$'), '')).join(' ');
 
 /// Welche Stellen in [text] zur Suche passen, als Anfang und Ende.
 List<(int, int)> hits(String text, String query) {
@@ -122,17 +123,20 @@ List<(int, int)> hits(String text, String query) {
 
 const _short = {
   'mt': 39, 'mk': 40, 'lk': 41, 'jh': 42, 'apg': 43, 'ps': 18, 'spr': 19, 'pred': 20, 'koh': 20, 'hld': 21,
-  'hl': 21, 'offb': 65, 'off': 65, 'joh': 42, 'phil': 49, 'phlm': 56, 'jud': 64, 'hes': 25, 'ez': 25,
+  'hl': 21, 'offb': 65, 'off': 65, 'joh': 42, 'phil': 49, 'phlm': 56, 'jud': 64, 'hes': 25, 'ez': 25, 'jn': 42, 'php': 49, 'jas': 58, 'sos': 21, 'songofsolomon': 21,
 };
 
-/// Versteht «Johannes 3,16», «joh 3 16», «1.Mose 1» und «Psalm 23».
+/// Versteht «Johannes 3,16», «joh 3 16», «1.Mose 1», «Psalm 23» und «John 3:16»,
+/// die Namen immer in beiden Sprachen. Kurzformen gelten zuerst in der Sprache der Oberfläche.
 ({int book, int chapter, int? verse})? parseReference(String s) {
-  final m = RegExp(r'^\s*((?:[1-5]\s*\.?\s*)?[a-zäöü]+)\.?\s*(\d{1,3})(?:\s*[,:. ]\s*(\d{1,3}))?\s*$', caseSensitive: false).firstMatch(s);
+  final m = RegExp(r'^\s*((?:[1-5]\s*\.?\s*)?[a-zäöü]+(?:\s+of\s+[a-z]+)?)\.?\s*(\d{1,3})(?:\s*[,:. ]\s*(\d{1,3}))?\s*$', caseSensitive: false).firstMatch(s);
   if (m == null) return null;
   String tight(String s) => plain(s).replaceAll(' ', '');
   final name = tight(m[1]!);
-  var book = _short[name] ?? books.indexWhere((b) => tight(b.name) == name);
+  String other(Book b) => tr(b.inEnglish, b.german);
+  var book = _short[name] ?? books.indexWhere((b) => tight(b.name) == name || tight(other(b)) == name);
   if (book < 0) book = books.indexWhere((b) => tight(b.name).startsWith(name));
+  if (book < 0) book = books.indexWhere((b) => tight(other(b)).startsWith(name));
   final chapter = int.parse(m[2]!);
   if (book < 0 || chapter < 1 || chapter > books[book].chapters) return null;
   return (book: book, chapter: chapter, verse: m[3] == null ? null : int.parse(m[3]!));

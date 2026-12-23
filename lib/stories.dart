@@ -1,31 +1,42 @@
 import 'bible.dart';
+import 'l10n.dart';
+import 'stories_english.dart';
 
 enum StoryGroup {
-  old('Altes Testament'),
-  jesus('Jesus'),
-  parables('Gleichnisse'),
-  church('Die ersten Christen'),
-  collections('Sammlungen');
+  old('Altes Testament', 'Old Testament'),
+  jesus('Jesus', 'Jesus'),
+  parables('Gleichnisse', 'Parables'),
+  church('Die ersten Christen', 'The first Christians'),
+  collections('Sammlungen', 'Collections');
 
-  const StoryGroup(this.label);
-  final String label;
+  const StoryGroup(this._german, this._english);
+  final String _german;
+  final String _english;
+  String get label => tr(_german, _english);
 }
 
 /// Eine Geschichte: Teile mit ihren Bibelstellen. Der Text kommt aus der
 /// gewählten Übersetzung. [slug] steht auch im gespeicherten Fortschritt und
 /// darf sich nie ändern, ebenso wenig die Bibelstellen (der Leseplatz zählt Verse). [minutes] prüft ein Test nach.
+/// Die englischen Titel stehen in stories_english.dart.
 class StoryDef {
-  const StoryDef(this.slug, this.title, this.group, this.minutes, this.parts);
+  const StoryDef(this.slug, this._title, this.group, this.minutes, this._parts);
   final String slug;
-  final String title;
+  final String _title;
   final StoryGroup group;
   final int minutes;
-  final List<(String, String)> parts;
+  final List<(String, String)> _parts;
+
+  String get title => tr(_title, storiesEnglish[slug]!.$1);
+
+  /// Titel und Bibelstellen der Teile.
+  List<(String, String)> get parts =>
+      [for (final (i, (title, passages)) in _parts.indexed) (tr(title, storiesEnglish[slug]!.$2[i]), passages)];
 
   /// Alle Bücher sind im Neuen Testament, also auch in der Volxbibel.
   bool get inNew => passages.every((p) => p.book >= firstNew);
 
-  Iterable<Passage> get passages => parts.expand((p) => Passage.parse(p.$2));
+  Iterable<Passage> get passages => _parts.expand((p) => Passage.parse(p.$2));
 
   /// «1. Mose 37 und 39–45».
   String get source {
@@ -40,11 +51,11 @@ class StoryDef {
     }
     return [
       for (final MapEntry(:key, :value) in chapters.entries)
-        '${books[key].name == 'Psalmen' ? 'Psalm' : books[key].name} ${_list([for (final (a, b) in value) a == b ? '$a' : '$a–$b'])}',
+        '${books[key].single} ${_list([for (final (a, b) in value) a == b ? '$a' : '$a–$b'])}',
     ].join('; ');
   }
 
-  static String _list(List<String> l) => l.length < 2 ? l.join() : '${l.take(l.length - 1).join(', ')} und ${l.last}';
+  static String _list(List<String> l) => l.length < 2 ? l.join() : '${l.take(l.length - 1).join(', ')} ${tr('und', 'and')} ${l.last}';
 }
 
 StoryDef storyDef(String slug) => stories.firstWhere((s) => s.slug == slug);

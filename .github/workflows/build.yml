@@ -10,7 +10,7 @@ on:
 
 env:
   FLUTTER_VERSION: "3.47.9"
-  VERSION_PREFIX: "0.4"
+  VERSION_PREFIX: "0.5"
 
 concurrency:
   group: build-${{ github.ref }}

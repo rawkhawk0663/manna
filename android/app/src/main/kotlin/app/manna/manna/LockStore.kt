@@ -2,6 +2,7 @@ package app.manna.manna
 
 import android.content.Context
 import java.time.ZoneId
+import java.util.Locale
 
 /** Speichert den Stand der Sperre. App und Dienst laufen im selben Prozess und teilen ihn. */
 object LockStore {
@@ -50,14 +51,26 @@ object LockStore {
             "textSize" to it.getInt("textSize", 1),
             "theme" to it.getInt("theme", 0),
             "motion" to it.getInt("motion", 0),
+            "language" to language(c),
         )
     }
 
-    fun setLook(c: Context, wholeChapter: Boolean?, textSize: Int?, theme: Int?, motion: Int?) = prefs(c).edit().apply {
+    /** 0 wie das Handy, 1 Deutsch, 2 Englisch. */
+    private fun language(c: Context) = prefs(c).getInt("language", 0)
+
+    /** Text für die Benachrichtigungen, in der Sprache der App (dieselbe Regel wie isEnglish in l10n.dart). */
+    fun tr(c: Context, german: String, english: String): String = when (language(c)) {
+        1 -> german
+        2 -> english
+        else -> if (Locale.getDefault().language == "de") german else english
+    }
+
+    fun setLook(c: Context, wholeChapter: Boolean?, textSize: Int?, theme: Int?, motion: Int?, language: Int?) = prefs(c).edit().apply {
         wholeChapter?.let { putBoolean("wholeChapter", it) }
         textSize?.let { putInt("textSize", it) }
         theme?.let { putInt("theme", it) }
         motion?.let { putInt("motion", it) }
+        language?.let { putInt("language", it) }
     }.apply()
 
     /** Lesezeichen, neueste zuerst, eines pro Zeile (Aufbau siehe marks.dart). */

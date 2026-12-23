@@ -68,7 +68,12 @@ class MainActivity : FlutterActivity() {
                         result.success(state())
                     }
                     "look" -> {
-                        LockStore.setLook(this, call.argument("wholeChapter"), call.argument("textSize"), call.argument("theme"), call.argument("motion"))
+                        LockStore.setLook(
+                            this, call.argument("wholeChapter"), call.argument("textSize"), call.argument("theme"),
+                            call.argument("motion"), call.argument("language"),
+                        )
+                        // Damit die Benachrichtigung die Sprache gleich mitwechselt.
+                        if (call.hasArgument("language")) LockService.start(this)
                         result.success(state())
                     }
                     "story" -> {

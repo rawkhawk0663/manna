@@ -6,12 +6,14 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manna/bible.dart';
+import 'package:manna/l10n.dart';
 import 'package:manna/lock.dart';
 import 'package:manna/main.dart';
 import 'package:manna/marks.dart';
 import 'package:manna/scenes.dart';
 import 'package:manna/search.dart';
 import 'package:manna/stories.dart';
+import 'package:manna/stories_english.dart';
 import 'package:manna/story.dart';
 
 /// Spielt den Android-Teil: merkt sich die Aufrufe und antwortet mit [state].
@@ -20,7 +22,7 @@ class FakeAndroid {
     'enabled': true, 'blocked': ['insta'], 'goalSec': 300, 'freeMinutes': 0, 'readSec': 0,
     'locked': true, 'free': false, 'openUntil': 0, 'emergencyLeft': true, 'blockedApp': 'Instagram',
     'story': 'josef', 'position': 0, 'usage': true, 'overlay': true, 'notify': true, 'battery': true, 'powerSave': false,
-    'places': <Object?, Object?>{}, 'done': <Object?>[], 'marks': <Object?>[], 'readers': <Object?>[], 'motion': 0,
+    'places': <Object?, Object?>{}, 'done': <Object?>[], 'marks': <Object?>[], 'readers': <Object?>[], 'motion': 0, 'language': 1,
   };
   final calls = <String>[];
 
@@ -135,6 +137,7 @@ void main() {
 
   setUp(() {
     android = FakeAndroid();
+    english = false;
     // Gemerkte Dateien aus einem früheren Test kommen sonst nie an.
     rootBundle.clear();
   });
@@ -156,6 +159,8 @@ void main() {
           final verses = x.verses.where((v) => v.part == i).toList();
           final passages = Passage.parse(text);
           expect(verses.where((v) => v.first), hasLength(1), reason: '${s.title} $i');
+          // Die Volxbibel fasst Verse zusammen, und in den neueren englischen fehlen
+          // einzelne Verse, die nur in späten Handschriften stehen.
           if (!t.onlyNew) {
             expect((verses.first.chapter, int.parse(verses.first.number)), passages.first.from, reason: '${s.title} $i');
             expect((verses.last.chapter, int.parse(verses.last.number)), passages.last.to, reason: '${s.title} $i');
@@ -256,7 +261,7 @@ void main() {
 
   testWidgets('Solange gesperrt ist, lässt sich nichts lockern', (t) async {
     await start(t);
-    await t.tap(find.text('Sperre'));
+    await t.tap(find.text('Einstellungen'));
     await t.pump(const Duration(seconds: 1));
     await t.tap(find.byType(Switch));
     await t.tap(find.text('3 Min'));
@@ -268,7 +273,7 @@ void main() {
   testWidgets('Dauer der Freigabe ist einstellbar, auch eine eigene', (t) async {
     android.free();
     await start(t);
-    await t.tap(find.text('Sperre'));
+    await t.tap(find.text('Einstellungen'));
     await t.pump(const Duration(seconds: 1));
     await save(t, 'einstellungen');
     await t.tap(find.text('30 Min'));
@@ -287,7 +292,7 @@ void main() {
   testWidgets('Apps frei wählen', (t) async {
     android.free();
     await start(t);
-    await t.tap(find.text('Sperre'));
+    await t.tap(find.text('Einstellungen'));
     await t.pump(const Duration(seconds: 1));
     await t.tap(find.text('Gesperrte Apps'));
     await t.pump();
@@ -337,7 +342,11 @@ void main() {
     expect(eze.verses.firstWhere((v) => eze.reference(v) == 'Hesekiel 21,4').text, startsWith('Weil ich nun Gerechte'));
     expect(counts[Translation.schlachter], 31102);
     expect(counts[Translation.luther], 31102);
+    expect(counts[Translation.menge], 31096);
     expect(counts[Translation.volx], greaterThan(7850));
+    expect(counts[Translation.bsb], 31086);
+    expect(counts[Translation.web], 31098);
+    expect(counts[Translation.kjv], 31102);
   });
 
   test('Beim Wechsel der Übersetzung bleibt die Stelle', () {
@@ -347,6 +356,18 @@ void main() {
     // Vers 8 steckt in der Volxbibel in Vers 7
     final gap = luther.verses.firstWhere((v) => luther.reference(v) == 'Johannes 2,8');
     expect(volx.reference(volx.verses[volx.find(gap)]), 'Johannes 2,7');
+    // Menge zählt in der Vorlage anders und ist angeglichen.
+    String menge(int book, String place) {
+      final s = read(bookId(Translation.menge, book));
+      return s.verses.firstWhere((v) => s.reference(v) == place).text;
+    }
+
+    expect(menge(18, 'Psalm 51,1'), allOf(startsWith('Dem Musikmeister'), contains('Sei mir gnädig')));
+    expect(menge(18, 'Psalm 13,6'), startsWith('Singen will ich'));
+    expect(menge(38, 'Maleachi 4,1'), startsWith('Denn wisset wohl'));
+    expect(menge(0, '1. Mose 32,1'), contains('Engel Gottes'));
+    expect(menge(22, 'Jesaja 64,1'), startsWith('O daß du doch den Himmel'));
+    expect(menge(10, '1. Könige 7,18'), startsWith('Dann fertigte er die Granatäpfel an'));
   });
 
   testWidgets('Ganzes Kapitel: Ansicht wechseln, scrollen, nächstes Kapitel', (t) async {
@@ -396,7 +417,7 @@ void main() {
     android.free();
     await start(t);
     await save(t, 'start_dunkel');
-    await t.tap(find.text('Sperre'));
+    await t.tap(find.text('Einstellungen'));
     await t.pump(const Duration(seconds: 1));
     await save(t, 'sperre_dunkel');
     await close(t);
@@ -407,6 +428,8 @@ void main() {
     await save(t, 'start_neu');
     await t.tap(find.text('Bibel aufschlagen'));
     await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await t.ensureVisible(find.text('Volxbibel'));
     await t.pump(const Duration(seconds: 1));
     await t.tap(find.text('Volxbibel'));
     await t.pump();
@@ -443,6 +466,203 @@ void main() {
     }
     await t.pump(const Duration(seconds: 1));
   }
+
+  test('Jede Geschichte hat englische Titel für alle Teile', () {
+    expect(storiesEnglish.keys.toSet(), stories.map((s) => s.slug).toSet());
+    for (final s in stories) {
+      expect(storiesEnglish[s.slug]!.$2, hasLength(s.parts.length), reason: s.slug);
+    }
+    english = true;
+    expect(storyDef('josef').source, 'Genesis 37 and 39–45');
+    expect(storyDef('trost').source, 'Psalm 23 and 121; Isaiah 43; Matthew 11; John 14; Romans 8; Revelation 21');
+    final x = read('sturm@bsb');
+    expect(x.title, 'The Storm');
+    expect(x.where(x.verses.last), 'Part 2 of 2: Walking on water');
+    final psalms = read('bsb/19');
+    expect(psalms.groupTitle(psalms.verses[psalms.startOf(23)]), 'Psalm 23');
+  });
+
+  // Alles, was gerade auf Deutsch zu lesen wäre
+  final german = RegExp('[äöüßÄÖÜ«»]|\\b(und|der|die|das|nicht|lesen|Lesen|Lies|Min|Teil|Kapitel|Sperre|Weiter|dein|Deine|zuerst|Zuerst|Apps offen|Verse?n)\\b');
+  void onlyEnglish(WidgetTester t, String where, {List<String> except = const []}) {
+    for (final w in t.widgetList<RichText>(find.byType(RichText))) {
+      final text = w.text.toPlainText();
+      if (!except.contains(text)) expect(text, isNot(contains(german)), reason: where);
+    }
+    for (final w in t.widgetList<Tooltip>(find.byType(Tooltip))) {
+      expect(w.message ?? '', isNot(contains(german)), reason: where);
+    }
+  }
+
+  testWidgets('Auf Englisch umstellen: Oberfläche und Text wechseln, die Stelle bleibt', (t) async {
+    android.free();
+    android.state['position'] = 40;
+    await start(t);
+    await t.tap(find.text('Einstellungen'));
+    await t.pump(const Duration(seconds: 1));
+    await t.scrollUntilVisible(find.text('English'), 200, scrollable: find.byType(Scrollable).first);
+    await save(t, 'sprache');
+    await t.tap(find.text('English'));
+    await settle(t);
+    expect(android.state['language'], 2);
+    expect(android.state['story'], 'josef@bsb');
+    final verse = read('josef@bsb').verses[android.state['position']! as int];
+    expect((verse.chapter, verse.number), (story.verses[40].chapter, story.verses[40].number));
+    await t.scrollUntilVisible(find.text('About Manna'), 200, scrollable: find.byType(Scrollable).first);
+    onlyEnglish(t, 'Sperre', except: ['Deutsch']);
+    await t.tap(find.text('About Manna'));
+    await t.pump(const Duration(seconds: 1));
+    onlyEnglish(t, 'Über Manna', except: ['Deutsch']);
+    await save(t, 'en_ueber');
+    await t.tap(find.text('Close'));
+    await t.pump(const Duration(seconds: 1));
+    await t.drag(find.byType(ListView), const Offset(0, 2000));
+    await t.pump(const Duration(seconds: 1));
+    onlyEnglish(t, 'Sperre oben', except: ['Deutsch']);
+    await save(t, 'en_sperre');
+    await t.scrollUntilVisible(find.text('Deutsch'), 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text('Deutsch'));
+    await settle(t);
+    expect(android.state['story'], 'josef');
+    expect(android.state['position'], 40);
+    expect(find.text('Geschichten'), findsOneWidget);
+    await close(t);
+  });
+
+  Future<void> wait(WidgetTester t) async {
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await t.pump(const Duration(seconds: 1));
+  }
+
+  testWidgets('Englisch: alle Seiten ohne deutsche Reste', (t) async {
+    android.state['language'] = 2;
+    android.state['done'] = <Object?>['josef/0', 'schoepfung/0', 'schoepfung/1'];
+    android.state['marks'] = <Object?>['l12/43:3:16', 's51/44:8:37'];
+    story = read('josef@bsb');
+    addTearDown(() => story = read('josef'));
+    await start(t);
+    expect(find.text('Read for 5 minutes to open Instagram.'), findsOneWidget);
+    onlyEnglish(t, 'Start');
+    await save(t, 'en_start');
+    await t.tap(find.text('Emergency exit: 5 minutes'));
+    await wait(t);
+    onlyEnglish(t, 'Notausgang');
+    await t.tap(find.text('Cancel'));
+    await wait(t);
+
+    await t.tap(find.text('Stories'));
+    await wait(t);
+    for (final g in StoryGroup.values) {
+      await t.ensureVisible(find.text(g.label));
+      await wait(t);
+      await t.tap(find.text(g.label));
+      await wait(t);
+      onlyEnglish(t, g.label);
+    }
+    await t.ensureVisible(find.text('Old Testament'));
+    await wait(t);
+    await t.tap(find.text('Old Testament'));
+    await wait(t);
+    await save(t, 'en_geschichten');
+    await t.tap(find.text('Creation'));
+    await settle(t);
+    await settle(t);
+    onlyEnglish(t, 'Geschichte');
+    await save(t, 'en_geschichte');
+    await t.tap(find.text('Read again'));
+    await wait(t);
+    expect(android.state['story'], 'schoepfung@bsb');
+    expect(find.text('Genesis 1:1'), findsOneWidget);
+    for (var i = 0; i < 40; i++) {
+      await t.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Swipe to keep the time running'), findsOneWidget);
+    onlyEnglish(t, 'Lesen');
+    await save(t, 'en_lesen');
+    await t.tap(find.byTooltip('Display'));
+    await wait(t);
+    onlyEnglish(t, 'Darstellung');
+    await t.tap(find.text('Whole chapter'));
+    await t.tapAt(const Offset(100, 80));
+    await wait(t);
+    onlyEnglish(t, 'Kapitel');
+    await t.tap(find.byTooltip('Close'));
+    await wait(t);
+
+    await t.tap(find.text('Open the Bible'));
+    await wait(t);
+    onlyEnglish(t, 'Bibel');
+    expect(find.text('King James'), findsOneWidget);
+    expect(find.text('Schlachter 1951'), findsNothing);
+    await save(t, 'en_bibel');
+    await t.tap(find.text('Bookmarks'));
+    await wait(t);
+    await settle(t);
+    onlyEnglish(t, 'Lesezeichen');
+    expect(find.text('John 3:16, Berean Standard'), findsOneWidget);
+    expect(find.text('Acts 8:37, Berean Standard'), findsOneWidget);
+    await t.tap(find.byTooltip('Remove bookmark').last);
+    await wait(t);
+    expect(android.state['marks'], ['l12/43:3:16']);
+    await t.pageBack();
+    await wait(t);
+    await t.tap(find.text('Search for a word or passage'));
+    await wait(t);
+    for (var i = 0; i < 40; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await t.pump();
+    }
+    await t.enterText(find.byType(TextField), 'good shepherd');
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('John 10:11'), findsOneWidget);
+    onlyEnglish(t, 'Suche');
+    await save(t, 'en_suche');
+    await t.enterText(find.byType(TextField), 'John 3:16');
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('Open John 3:16'), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('Englisch: Einrichtung und Apps', (t) async {
+    android.state.addAll({'language': 2, 'enabled': false, 'locked': false, 'blocked': <String>[], 'blockedApp': null, 'usage': false, 'overlay': false, 'battery': false, 'notify': false});
+    await start(t);
+    onlyEnglish(t, 'Start');
+    await t.tap(find.text('Set up the lock'));
+    await wait(t);
+    onlyEnglish(t, 'Einrichten', except: ['Deutsch']);
+    await save(t, 'en_einrichten');
+    await t.scrollUntilVisible(find.text('Other Bible apps'), 200, scrollable: find.byType(Scrollable).first);
+    await t.ensureVisible(find.text('Other Bible apps'));
+    await wait(t);
+    await t.tap(find.text('Other Bible apps'));
+    await wait(t);
+    onlyEnglish(t, 'Apps', except: ['Kamera']);
+    await close(t);
+  });
+
+  testWidgets('Der laufende Text folgt der Sprache', (t) async {
+    await start(t);
+    final lock = Lock();
+    android.state.addAll({'language': 2, 'story': 'volx/43', 'position': 30});
+    await lock.refresh();
+    final before = read('volx/43');
+    final after = (await t.runAsync(() => inLanguage(lock, before)))!;
+    expect(after.id, 'bsb/43');
+    expect(android.state['story'], 'bsb/43');
+    expect(after.verses[android.state['position']! as int].chapter, before.verses[30].chapter);
+    expect(Translation.offered, [Translation.bsb, Translation.web, Translation.kjv]);
+    english = false;
+    expect(Translation.offered, [Translation.schlachter, Translation.luther, Translation.menge, Translation.volx]);
+    await close(t);
+  });
+
+  test('Sprache wie das Handy', () {
+    expect(isEnglish(1), isFalse);
+    expect(isEnglish(2), isTrue);
+    // Testgeräte sind englisch eingestellt.
+    expect(isEnglish(0), isTrue);
+  });
 
   testWidgets('Geschichte wählen, lesen, Fortschritt sehen, Übersetzung wechseln', (t) async {
     android.state['done'] = <Object?>['josef/0', 'josef/1', 'schoepfung/0', 'schoepfung/1'];
@@ -489,6 +709,8 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     await t.tap(find.text('Der Sturm'));
     await settle(t);
+    await t.ensureVisible(find.text('Volxbibel'));
+    await t.pump(const Duration(seconds: 1));
     await t.tap(find.text('Volxbibel'));
     await settle(t);
     await settle(t);
@@ -604,11 +826,27 @@ void main() {
     expect(parseReference('2. Könige 5'), (book: 11, chapter: 5, verse: null));
     expect(parseReference('Johannes 99'), null);
     expect(parseReference('Liebe'), null);
+    expect(parseReference('Genesis 1:2'), (book: 0, chapter: 1, verse: 2));
+    for (final language in [false, true]) {
+      english = language;
+      for (final (i, b) in books.indexed) {
+        expect(parseReference('${b.german} 1')?.book, i, reason: b.german);
+        expect(parseReference('${b.inEnglish} 1')?.book, i, reason: b.inEnglish);
+      }
+    }
+    expect(parseReference('John 3:16'), (book: 42, chapter: 3, verse: 16));
+    expect(parseReference('Song of Solomon 2'), (book: 21, chapter: 2, verse: null));
+    expect(parseReference('1 Cor 13'), (book: 45, chapter: 13, verse: null));
+    expect(parseReference('Ps 23'), (book: 18, chapter: 23, verse: null));
+    expect(parseReference('Ezra 1'), (book: 14, chapter: 1, verse: null));
+    expect(place(42, 3, 16), 'John 3:16');
+    final kjv = Index.build({42: File('assets/bibel/kjv/43.json').readAsStringSync()});
+    expect(kjv.find('God so loved the world').first.reference, 'John 3:16');
   });
 
   test('Lesezeichen gelten in jeder Übersetzung', () {
     for (var i = 0; i < books.length; i++) {
-      expect(bookNamed(read(bookId(i < firstNew ? Translation.luther : Translation.volx, i)).verses.first.book), i);
+      expect(read(bookId(i < firstNew ? Translation.luther : Translation.volx, i)).verses.first.book, i);
     }
     final luther = read('l12/40'), volx = read('volx/40');
     final v = luther.verses.firstWhere((v) => luther.reference(v) == 'Matthäus 5,47');
@@ -701,7 +939,7 @@ void main() {
     await t.tap(find.text('In «Bibel» lesen'));
     await t.pump();
     expect(android.calls, contains('openReader'));
-    await t.tap(find.text('Sperre'));
+    await t.tap(find.text('Einstellungen'));
     await t.pump(const Duration(seconds: 1));
     await t.tap(find.text('Andere Bibel-Apps'));
     await t.pump();

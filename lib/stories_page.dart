@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'bible.dart';
+import 'l10n.dart';
 import 'lock.dart';
 import 'scenes.dart';
 import 'stories.dart';
@@ -41,7 +42,7 @@ class _StoriesPageState extends State<StoriesPage> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-              child: Text('Geschichten', style: serif(34, color: context.ink)),
+              child: Text(tr('Geschichten', 'Stories'), style: serif(34, color: context.ink)),
             ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -101,7 +102,7 @@ class _StoryTile extends StatelessWidget {
                       Expanded(child: Text(def.title, style: sans(18, strong: true, color: context.ink))),
                       const SizedBox(width: 12),
                       Text(
-                        read > 0 && read < def.parts.length ? '$read von ${def.parts.length} gelesen' : '${def.minutes} Min',
+                        read > 0 && read < def.parts.length ? tr('$read von ${def.parts.length} gelesen', '$read of ${def.parts.length} read') : '${def.minutes} ${tr('Min', 'min')}',
                         style: sans(15, color: context.muted),
                       ),
                       if (read == def.parts.length) ...[const SizedBox(width: 10), const ReadCheck(true)],
@@ -139,7 +140,8 @@ class _StoryPageState extends State<StoryPage> {
   @override
   void initState() {
     super.initState();
-    final t = Translation.of(widget.lock.value.placeIn(widget.def.slug)?.id ?? widget.current);
+    final last = Translation.of(widget.lock.value.placeIn(widget.def.slug)?.id ?? widget.current);
+    final t = last.inEnglish == english ? last : Translation.of(widget.current).matching;
     _choose(t.onlyNew && !widget.def.inNew ? Translation.schlachter : t);
   }
 
@@ -191,16 +193,12 @@ class _StoryPageState extends State<StoryPage> {
                               child: Text(def.source, style: sans(15, color: context.muted)),
                             ),
                             const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 4,
-                              children: [
-                                for (final t in Translation.values)
-                                  if (def.inNew || !t.onlyNew)
-                                    Choice(label: t.label, on: t == _translation, onTap: () => setState(() {
-                                          _choose(t);
-                                        })),
-                              ],
+                            TranslationRow(
+                              chosen: _translation,
+                              withNewOnly: def.inNew,
+                              onChoose: (t) => setState(() {
+                                _choose(t);
+                              }),
                             ),
                             const SizedBox(height: 8),
                             for (final (i, (title, _)) in def.parts.indexed) ...[
@@ -211,7 +209,7 @@ class _StoryPageState extends State<StoryPage> {
                                 minTileHeight: 56,
                                 title: Text(title, style: sans(18, strong: i == here && !done[i], color: context.ink)),
                                 trailing: Text(
-                                  story == null ? '' : '${story.minutes(i)} Min',
+                                  story == null ? '' : '${story.minutes(i)} ${tr('Min', 'min')}',
                                   style: sans(15, color: context.muted),
                                 ),
                                 onTap: story == null
@@ -227,7 +225,7 @@ class _StoryPageState extends State<StoryPage> {
                         padding: EdgeInsets.fromLTRB(24, 8, 24, 16 + MediaQuery.viewPaddingOf(context).bottom),
                         child: FilledButton(
                           onPressed: story == null ? null : () => widget.onOpen(story, _at),
-                          child: Text(_at > 0 ? 'Weiterlesen' : (done.contains(false) ? 'Lesen' : 'Nochmals lesen')),
+                          child: Text(_at > 0 ? tr('Weiterlesen', 'Continue') : (done.contains(false) ? tr('Lesen', 'Read') : tr('Nochmals lesen', 'Read again'))),
                         ),
                       ),
                     ],
@@ -238,7 +236,7 @@ class _StoryPageState extends State<StoryPage> {
                     top: top + 4,
                     child: IconButton(
                       icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      tooltip: 'Zurück',
+                      tooltip: tr('Zurück', 'Back'),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ),

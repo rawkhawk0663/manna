@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'bible.dart';
+import 'l10n.dart';
 import 'theme.dart';
+
+String openLabel(String app) => tr('$app öffnen', 'Open $app');
 
 /// Eine Wahl unter mehreren. Ohne [onTap] gerade nicht änderbar.
 class Choice extends StatelessWidget {
@@ -24,6 +28,29 @@ class Choice extends StatelessWidget {
       );
 }
 
+/// Die Übersetzungen in der Sprache der Oberfläche, in einer Zeile zum Wischen.
+class TranslationRow extends StatelessWidget {
+  const TranslationRow({super.key, required this.chosen, required this.onChoose, this.withNewOnly = true});
+  final Translation chosen;
+  final ValueChanged<Translation> onChoose;
+
+  /// Auch Übersetzungen, die nur das Neue Testament haben.
+  final bool withNewOnly;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        child: Row(
+          spacing: 8,
+          children: [
+            for (final t in Translation.offered)
+              if (withNewOnly || !t.onlyNew) Choice(label: t.label, on: t == chosen, onTap: () => onChoose(t)),
+          ],
+        ),
+      );
+}
+
 /// Das rote Lesebändchen. Es hängt oben am Bildschirm und wächst beim Lesen.
 class Ribbon extends StatelessWidget {
   const Ribbon({super.key, required this.progress});
@@ -37,7 +64,7 @@ class Ribbon extends StatelessWidget {
         width: 16,
         child: IgnorePointer(
           child: Semantics(
-            label: 'Lesezeit: ${(progress * 100).round()} Prozent',
+            label: tr('Lesezeit: ${(progress * 100).round()} Prozent', 'Reading time: ${(progress * 100).round()} percent'),
             child: TweenAnimationBuilder<double>(
               tween: Tween(end: progress),
               duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 900),
@@ -83,6 +110,6 @@ class ReadCheck extends StatelessWidget {
         read ? Icons.check_circle : Icons.circle_outlined,
         size: 28,
         color: read ? context.petrol : context.ink.withValues(alpha: .3),
-        semanticLabel: read ? 'gelesen' : 'noch nicht gelesen',
+        semanticLabel: read ? tr('gelesen', 'read') : tr('noch nicht gelesen', 'not read yet'),
       );
 }

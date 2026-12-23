@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'bible.dart';
+import 'l10n.dart';
 import 'lock.dart';
 import 'look_sheet.dart';
 import 'marks.dart';
@@ -121,7 +122,7 @@ class _ReadingPageState extends State<ReadingPage> {
                     top: top,
                     child: IconButton(
                       icon: Icon(Icons.close, color: color),
-                      tooltip: 'Schliessen',
+                      tooltip: tr('Schliessen', 'Close'),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ),
@@ -136,7 +137,7 @@ class _ReadingPageState extends State<ReadingPage> {
                     top: top,
                     child: IconButton(
                       icon: Icon(Icons.text_fields, color: color),
-                      tooltip: 'Darstellung',
+                      tooltip: tr('Darstellung', 'Display'),
                       onPressed: () => showLookSheet(context, widget.lock),
                     ),
                   ),
@@ -151,7 +152,7 @@ class _ReadingPageState extends State<ReadingPage> {
     final on = info.isMarked(v);
     return IconButton(
       icon: Icon(on ? Icons.bookmark : Icons.bookmark_border, color: color),
-      tooltip: on ? 'Lesezeichen entfernen' : 'Lesezeichen setzen',
+      tooltip: on ? tr('Lesezeichen entfernen', 'Remove bookmark') : tr('Lesezeichen setzen', 'Add bookmark'),
       onPressed: () => widget.lock.toggleMark(widget.story, v),
     );
   }
@@ -171,7 +172,7 @@ class _ReadingPageState extends State<ReadingPage> {
                 const SizedBox(height: 16),
                 FilledButton.icon(
                   icon: const Icon(Icons.bookmark),
-                  label: Text(widget.lock.value.isMarked(v) ? 'Lesezeichen entfernen' : 'Lesezeichen setzen'),
+                  label: Text(widget.lock.value.isMarked(v) ? tr('Lesezeichen entfernen', 'Remove bookmark') : tr('Lesezeichen setzen', 'Add bookmark')),
                   onPressed: () {
                     widget.lock.toggleMark(widget.story, v);
                     Navigator.pop(sheet);
@@ -190,7 +191,7 @@ class _ReadingPageState extends State<ReadingPage> {
           Navigator.pop(context);
           if (app != null) widget.lock.openBlocked();
         },
-        child: Text(info.blockedApp == null ? 'Fertig für jetzt' : '${info.blockedApp} öffnen'),
+        child: Text(info.blockedApp == null ? tr('Fertig für jetzt', 'Done for now') : openLabel(info.blockedApp!)),
       );
 
   Widget _hint() => ValueListenableBuilder(
@@ -200,7 +201,7 @@ class _ReadingPageState extends State<ReadingPage> {
                 decoration: BoxDecoration(color: MannaColors.ink, borderRadius: BorderRadius.circular(10)),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  child: Text('Die Zeit läuft weiter, sobald du wischst', style: sans(15, color: Colors.white)),
+                  child: Text(tr('Die Zeit läuft weiter, sobald du wischst', 'Swipe to keep the time running'), style: sans(15, color: Colors.white)),
                 ),
               )
             : const SizedBox.shrink(),
@@ -316,18 +317,18 @@ class _VerseViewState extends State<VerseView> {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Ganz gelesen: ${widget.story.title}', style: serif(28, color: Colors.white)),
+            Text('${tr('Ganz gelesen', 'All read')}: ${widget.story.title}', style: serif(28, color: Colors.white)),
             const SizedBox(height: 20),
             if (widget.next != null) ...[
-              FilledButton(style: onNight, onPressed: widget.onNext, child: Text('Weiter mit ${widget.next}')),
+              FilledButton(style: onNight, onPressed: widget.onNext, child: Text('${tr('Weiter mit', 'Continue with')} ${widget.next}')),
               const SizedBox(height: 8),
               TextButton(
                 style: TextButton.styleFrom(foregroundColor: Colors.white),
                 onPressed: () => _pages.jumpToPage(0),
-                child: const Text('Von vorne lesen'),
+                child: Text(tr('Von vorne lesen', 'Start again')),
               ),
             ] else
-              FilledButton(style: onNight, onPressed: () => _pages.jumpToPage(0), child: const Text('Von vorne lesen')),
+              FilledButton(style: onNight, onPressed: () => _pages.jumpToPage(0), child: Text(tr('Von vorne lesen', 'Start again'))),
           ],
         ),
       );
@@ -484,7 +485,7 @@ class _ChapterViewState extends State<ChapterView> {
                               if (widget.isMarked(v))
                                 WidgetSpan(
                                   alignment: PlaceholderAlignment.middle,
-                                  child: Icon(Icons.bookmark, size: size, color: MannaColors.ribbon, semanticLabel: 'Lesezeichen'),
+                                  child: Icon(Icons.bookmark, size: size, color: MannaColors.ribbon, semanticLabel: tr('Lesezeichen', 'Bookmark')),
                                 ),
                               TextSpan(text: '${v.number}  ', style: sans(size * .68, strong: true, color: context.muted)),
                               TextSpan(text: v.text),
@@ -502,7 +503,7 @@ class _ChapterViewState extends State<ChapterView> {
                             widget.onPart(_chapter.last.part);
                             _open(after);
                           },
-                          child: Text('Weiter: ${story.groupTitle(story.verses[after])}'),
+                          child: Text('${tr('Weiter', 'Next')}: ${story.groupTitle(story.verses[after])}'),
                         )
                       else if (widget.next != null)
                         FilledButton(
@@ -510,17 +511,17 @@ class _ChapterViewState extends State<ChapterView> {
                             widget.onPart(_chapter.last.part);
                             widget.onNext!();
                           },
-                          child: Text('Weiter mit ${widget.next}'),
+                          child: Text('${tr('Weiter mit', 'Continue with')} ${widget.next}'),
                         )
                       else
-                        Text('Ganz gelesen: ${story.title}', style: serif(22, color: context.ink)),
+                        Text('${tr('Ganz gelesen', 'All read')}: ${story.title}', style: serif(22, color: context.ink)),
                       if (_first > 0)
                         TextButton(
                           onPressed: () {
                             final before = story.group(story.verses[_first - 1]);
                             _open(story.verses.indexWhere((v) => story.group(v) == before));
                           },
-                          child: Text('Zurück: ${story.groupTitle(story.verses[_first - 1])}'),
+                          child: Text('${tr('Zurück', 'Back')}: ${story.groupTitle(story.verses[_first - 1])}'),
                         ),
                     ],
                   ),

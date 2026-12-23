@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'l10n.dart';
 import 'lock.dart';
 import 'scenes.dart';
 import 'story.dart';
@@ -19,29 +20,38 @@ class HomePage extends StatelessWidget {
   final VoidCallback onSetup;
 
   (String, String) get _words {
-    if (!info.enabled) return ('Zuerst lesen, dann scrollen', 'Die Sperre ist noch aus. Lesen kannst du trotzdem.');
+    if (!info.enabled) return (tr('Zuerst lesen, dann scrollen', 'Read first, then scroll'), tr('Die Sperre ist noch aus. Lesen kannst du trotzdem.', 'The lock is still off. You can read anyway.'));
     final until = info.openUntil;
     if (info.free && until != null) {
       return info.freeMinutes == 0
-          ? ('Heute frei', 'Du hast gelesen. Deine Apps sind bis morgen früh offen.')
-          : ('Frei bis ${clockTime(until)}', 'Du hast gelesen. Deine Apps sind offen.');
+          ? (tr('Heute frei', 'Free today'), tr('Du hast gelesen. Deine Apps sind bis morgen früh offen.', 'You have read. Your apps are open until early tomorrow.'))
+          : ('${tr('Frei bis', 'Free until')} ${clockTime(until)}', tr('Du hast gelesen. Deine Apps sind offen.', 'You have read. Your apps are open.'));
     }
-    if (until != null) return ('Notausgang bis ${clockTime(until)}', 'Danach heisst es wieder: zuerst lesen.');
+    if (until != null) return ('${tr('Notausgang bis', 'Emergency exit until')} ${clockTime(until)}', tr('Danach heisst es wieder: zuerst lesen.', 'After that, it’s reading first again.'));
     final min = ((info.goalSec - info.readSec) / 60).ceil();
-    final time = '${info.readSec > 0 ? 'noch ' : ''}$min ${min == 1 ? 'Minute' : 'Minuten'}';
+    final more = info.readSec > 0;
+    final time = tr(
+      '${more ? 'noch ' : ''}$min ${min == 1 ? 'Minute' : 'Minuten'}',
+      '$min ${more ? 'more ' : ''}${min == 1 ? 'minute' : 'minutes'}',
+    );
     final app = info.blockedApp;
-    return ('Zuerst lesen', app == null ? 'Lies $time, dann sind deine Apps offen.' : 'Lies $time, dann öffnet sich $app.');
+    return (
+      tr('Zuerst lesen', 'Read first'),
+      app == null
+          ? tr('Lies $time, dann sind deine Apps offen.', 'Read for $time to open your apps.')
+          : tr('Lies $time, dann öffnet sich $app.', 'Read for $time to open $app.'),
+    );
   }
 
   Future<void> _emergency(BuildContext context) async {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Notausgang benutzen?', style: serif(22)),
-        content: Text('Deine Apps sind 5 Minuten offen. Das geht einmal pro Tag.', style: sans(16)),
+        title: Text(tr('Notausgang benutzen?', 'Use the emergency exit?'), style: serif(22)),
+        content: Text(tr('Deine Apps sind 5 Minuten offen. Das geht einmal pro Tag.', 'Your apps will open for 5 minutes. This works once a day.'), style: sans(16)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Abbrechen')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('5 Minuten öffnen')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Abbrechen', 'Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('5 Minuten öffnen', 'Open for 5 minutes'))),
         ],
       ),
     );
@@ -87,7 +97,7 @@ class HomePage extends StatelessWidget {
                             child: TextButton(
                               style: TextButton.styleFrom(padding: EdgeInsets.zero),
                               onPressed: onBible,
-                              child: const Text('Bibel aufschlagen'),
+                              child: Text(tr('Bibel aufschlagen', 'Open the Bible')),
                             ),
                           ),
                           for (final r in info.readers)
@@ -96,18 +106,18 @@ class HomePage extends StatelessWidget {
                               child: TextButton(
                                 style: TextButton.styleFrom(padding: EdgeInsets.zero),
                                 onPressed: () => lock.openReader(r.id),
-                                child: Text('In «${r.name}» lesen'),
+                                child: Text(tr('In «${r.name}» lesen', 'Read in ‘${r.name}’')),
                               ),
                             ),
                           const SizedBox(height: 8),
                           if (open && info.blockedApp != null) ...[
-                            FilledButton(onPressed: lock.openBlocked, child: Text('${info.blockedApp} öffnen')),
-                            TextButton(onPressed: onRead, child: const Text('Weiterlesen')),
+                            FilledButton(onPressed: lock.openBlocked, child: Text(openLabel(info.blockedApp!))),
+                            TextButton(onPressed: onRead, child: Text(tr('Weiterlesen', 'Continue'))),
                           ] else ...[
-                            FilledButton(onPressed: onRead, child: Text(info.position == 0 ? 'Lesen' : 'Weiterlesen')),
-                            if (!info.enabled) TextButton(onPressed: onSetup, child: const Text('Sperre einrichten')),
+                            FilledButton(onPressed: onRead, child: Text(info.position == 0 ? tr('Lesen', 'Read') : tr('Weiterlesen', 'Continue'))),
+                            if (!info.enabled) TextButton(onPressed: onSetup, child: Text(tr('Sperre einrichten', 'Set up the lock'))),
                             if (info.locked && info.emergencyLeft)
-                              TextButton(onPressed: () => _emergency(context), child: const Text('Notausgang: 5 Minuten')),
+                              TextButton(onPressed: () => _emergency(context), child: Text(tr('Notausgang: 5 Minuten', 'Emergency exit: 5 minutes'))),
                           ],
                         ],
                       ),
@@ -152,7 +162,7 @@ class _StoryCard extends StatelessWidget {
                         Text(story.title, style: serif(21, color: context.ink)),
                         const SizedBox(height: 2),
                         Text(
-                          story.place(verse),
+                          story.where(verse),
                           style: sans(15, color: context.muted),
                         ),
                       ],

@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'bible.dart';
 import 'home_page.dart';
+import 'l10n.dart';
 import 'library_page.dart';
 import 'lock.dart';
 import 'lock_page.dart';
@@ -23,8 +25,20 @@ Future<void> main() async {
   });
   final lock = Lock();
   await lock.refresh();
-  final story = await Story.load(lock.value.story);
+  final story = await inLanguage(lock, await Story.load(lock.value.story));
   runApp(MannaApp(lock: lock, story: story));
+}
+
+/// Derselbe Text an derselben Stelle, wenn nötig in der Sprache der Oberfläche.
+Future<Story> inLanguage(Lock lock, Story story) async {
+  final now = Translation.of(story.id), t = now.matching;
+  if (t == now) return story;
+  final at = lock.value.position;
+  final book = bookOf(story.id);
+  final other = await Story.load(book >= 0 ? bookId(t, book) : storyId(t, slugOf(story.id)));
+  // Am Anfang bleibt es beim Anfang, auch wenn einmal ein Vers fehlt.
+  await lock.openStory(other.id, verse: at == 0 ? 0 : other.find(story.verses[at.clamp(0, story.verses.length - 1)]));
+  return other;
 }
 
 class MannaApp extends StatefulWidget {
@@ -38,6 +52,7 @@ class MannaApp extends StatefulWidget {
 
 class _MannaAppState extends State<MannaApp> {
   late int _theme = widget.lock.value.theme;
+  bool _english = english;
 
   @override
   void initState() {
@@ -46,7 +61,11 @@ class _MannaAppState extends State<MannaApp> {
   }
 
   void _changed() {
-    if (widget.lock.value.theme != _theme) setState(() => _theme = widget.lock.value.theme);
+    if (widget.lock.value.theme == _theme && english == _english) return;
+    setState(() {
+      _theme = widget.lock.value.theme;
+      _english = english;
+    });
   }
 
   @override
@@ -59,6 +78,9 @@ class _MannaAppState extends State<MannaApp> {
   Widget build(BuildContext context) => MaterialApp(
         title: 'Manna',
         debugShowCheckedModeBanner: false,
+        locale: _english ? const Locale('en', 'GB') : const Locale('de', 'CH'),
+        supportedLocales: const [Locale('de', 'CH'), Locale('en', 'GB')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: mannaTheme(),
         darkTheme: mannaTheme(dark: true),
         themeMode: switch (_theme) { 1 => ThemeMode.light, 2 => ThemeMode.dark, _ => ThemeMode.system },
@@ -81,7 +103,7 @@ class _ShellState extends State<Shell> {
   String? _lastBlocked;
   late Story _story = widget.story;
   // Freigaben und Zeiten können sich ändern, während Manna im Hintergrund ist.
-  late final _life = AppLifecycleListener(onResume: widget.lock.refresh);
+  late final _life = AppLifecycleListener(onResume: _resumed);
 
   @override
   void initState() {
@@ -89,6 +111,17 @@ class _ShellState extends State<Shell> {
     _life;
     _lastBlocked = widget.lock.value.blockedApp;
     widget.lock.addListener(_blockedChanged);
+  }
+
+  Future<void> _resumed() async {
+    await widget.lock.refresh();
+    // Vielleicht hat das Handy jetzt eine andere Sprache. Wer gerade liest, bleibt beim Text.
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) await _matchLanguage();
+  }
+
+  Future<void> _matchLanguage() async {
+    final story = await inLanguage(widget.lock, _story);
+    if (mounted && story != _story) setState(() => _story = story);
   }
 
   /// Wollte man gerade eine gesperrte App öffnen, gehört der Sperrbildschirm nach vorne.
@@ -116,7 +149,7 @@ class _ShellState extends State<Shell> {
       next = book + 1 < books.length ? (books[book + 1].name, () => _openBook(bookId(t, book + 1), chapter: 1)) : null;
     } else {
       final after = storyAfter(slugOf(_story.id), t);
-      next = after == null ? null : ('«${after.title}»', () => _openNext(storyId(t, after.slug)));
+      next = after == null ? null : (tr('«${after.title}»', '‘${after.title}’'), () => _openNext(storyId(t, after.slug)));
     }
     Navigator.push(
       context,
@@ -137,6 +170,12 @@ class _ShellState extends State<Shell> {
       verse = story.find(_story.verses[widget.lock.value.position.clamp(0, _story.verses.length - 1)]);
     }
     await _open(story, verse);
+  }
+
+  /// Mit der Sprache wechselt auch der Text, die Stelle bleibt.
+  Future<void> _language(int language) async {
+    await widget.lock.look(language: language);
+    await _matchLanguage();
   }
 
   /// Öffnet einen Vers aus Suche oder Lesezeichen. Schliessen führt dorthin zurück.
@@ -211,15 +250,15 @@ class _ShellState extends State<Shell> {
                       onSetup: () => setState(() => _tab = 2),
                     ),
                 1 => StoriesPage(info: info, current: _story.id, onOpen: _details),
-                _ => LockPage(lock: widget.lock, info: info),
+                _ => LockPage(lock: widget.lock, info: info, onLanguage: _language),
               },
               bottomNavigationBar: NavigationBar(
                 selectedIndex: _tab,
                 onDestinationSelected: (i) => setState(() => _tab = i),
-                destinations: const [
-                  NavigationDestination(icon: Icon(Icons.auto_stories_outlined), label: 'Lesen'),
-                  NavigationDestination(icon: Icon(Icons.landscape_outlined), label: 'Geschichten'),
-                  NavigationDestination(icon: Icon(Icons.lock_outline), label: 'Sperre'),
+                destinations: [
+                  NavigationDestination(icon: const Icon(Icons.auto_stories_outlined), label: tr('Lesen', 'Read')),
+                  NavigationDestination(icon: const Icon(Icons.landscape_outlined), label: tr('Geschichten', 'Stories')),
+                  NavigationDestination(icon: const Icon(Icons.settings_outlined), label: tr('Einstellungen', 'Settings')),
                 ],
               ),
             ),

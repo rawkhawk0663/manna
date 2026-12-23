@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
 
 dev_dependencies:
   flutter_test:
@@ -20,7 +22,11 @@ flutter:
   assets:
     - assets/bibel/s51/
     - assets/bibel/l12/
+    - assets/bibel/mng/
     - assets/bibel/volx/
+    - assets/bibel/bsb/
+    - assets/bibel/web/
+    - assets/bibel/kjv/
     - assets/fonts/Literata-OFL.txt
     - assets/fonts/HankenGrotesk-OFL.txt
   fonts:

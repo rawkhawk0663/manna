@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'bible.dart';
+import 'l10n.dart';
 import 'search.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -70,7 +71,7 @@ class _SearchPageState extends State<SearchPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Suche')),
+        appBar: AppBar(title: Text(tr('Suche', 'Search'))),
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -81,10 +82,10 @@ class _SearchPageState extends State<SearchPage> {
                 autofocus: true,
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: 'Wort oder Stelle, z. B. Johannes 3,16',
+                  hintText: tr('Wort oder Stelle, z. B. Johannes 3,16', 'Word or passage, e.g. John 3:16'),
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: IconButton(
-                    tooltip: 'Leeren',
+                    tooltip: tr('Leeren', 'Clear'),
                     icon: const Icon(Icons.close),
                     onPressed: () {
                       _text.clear();
@@ -96,21 +97,13 @@ class _SearchPageState extends State<SearchPage> {
                 onSubmitted: (_) => _search(),
               ),
             ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+            Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Row(
-                spacing: 8,
-                children: [
-                  for (final t in Translation.values)
-                    Choice(
-                      label: t.label,
-                      on: t == _translation,
-                      onTap: () => setState(() {
-                        _choose(t);
-                      }),
-                    ),
-                ],
+              child: TranslationRow(
+                chosen: _translation,
+                onChoose: (t) => setState(() {
+                  _choose(t);
+                }),
               ),
             ),
             const SizedBox(height: 8),
@@ -119,19 +112,21 @@ class _SearchPageState extends State<SearchPage> {
         ),
       );
 
+  String _at(({int book, int chapter, int? verse}) p) => place(p.book, p.chapter, p.verse);
+
   Widget _results(BuildContext context) {
     final place = _place;
     final String? message = _query.length < 2
         ? ''
         : _index == null
-            ? 'Der Text wird geladen …'
+            ? tr('Der Text wird geladen …', 'Loading the text …')
             : place != null
                 ? null
                 : _found.isEmpty
-                    ? 'Nichts gefunden. Versuche ein anderes Wort oder eine andere Übersetzung.'
+                    ? tr('Nichts gefunden. Versuche ein anderes Wort oder eine andere Übersetzung.', 'Nothing found. Try another word or translation.')
                     : _found.length == 1
-                        ? '1 Vers'
-                        : '${_found.length} Verse';
+                        ? tr('1 Vers', '1 verse')
+                        : '${_found.length} ${tr('Verse', 'verses')}';
     return ListView.builder(
       padding: EdgeInsets.only(bottom: 24 + MediaQuery.viewPaddingOf(context).bottom),
       itemCount: _found.length + 1,
@@ -146,8 +141,7 @@ class _SearchPageState extends State<SearchPage> {
                 child: FilledButton(
                   onPressed: () => widget.onOpen(bookId(_translation, place.book), chapter: place.chapter, verse: place.verse),
                   child: Text(
-                    '${books[place.book].name == 'Psalmen' ? 'Psalm' : books[place.book].name} '
-                    '${place.chapter}${place.verse == null ? '' : ',${place.verse}'} öffnen',
+                    tr('${_at(place)} öffnen', 'Open ${_at(place)}'),
                   ),
                 ),
               ),

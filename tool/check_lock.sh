@@ -10,10 +10,10 @@ wait_for() { # Text, Sekunden
   for _ in $(seq 1 "$2"); do top | grep -q "$1" && return 0; sleep 1; done; return 1; }
 check() { if [ "$1" = 0 ]; then echo "OK      $2"; else echo "FEHLER  $2 (vorne: $(top))"; FAILED=1; fi; }
 
-# Stand der Sperre setzen: freeUntil in Millisekunden, dazu weitere Einträge
+# Stand der Sperre setzen, Sprache Deutsch: freeUntil in Millisekunden, dazu weitere Einträge
 setup() {
   adb shell am force-stop $PKG
-  printf '%s' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><boolean name=\"enabled\" value=\"true\" /><set name=\"blocked\"><string>$APP</string></set><long name=\"freeUntil\" value=\"$1\" />${2:-}</map>" \
+  printf '%s' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><boolean name=\"enabled\" value=\"true\" /><set name=\"blocked\"><string>$APP</string></set><long name=\"freeUntil\" value=\"$1\" /><int name=\"language\" value=\"1\" />${2:-}</map>" \
     | adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs && cat > shared_prefs/sperre.xml'"
   adb shell am start -W -n $PKG/.MainActivity > /dev/null
   wait_for $PKG 30; sleep 3

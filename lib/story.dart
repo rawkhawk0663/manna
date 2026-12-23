@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import 'bible.dart';
+import 'l10n.dart';
 import 'stories.dart';
 
 class Verse {
@@ -10,7 +11,9 @@ class Verse {
 
   /// Abschnitt der Geschichte, ab 0.
   final int part;
-  final String book;
+
+  /// Stelle in [books].
+  final int book;
   final int chapter;
 
   /// «16», bei zusammengefassten Versen «46–47».
@@ -22,39 +25,40 @@ class Verse {
 }
 
 class Story {
-  const Story(this.id, this.title, this.book, this.parts, this.verses, {this.chapters = false});
+  const Story(this.id, this.verses, [this._parts = const []]);
 
   /// Buch: Dateiname unter assets/bibel ohne Endung. Geschichte: siehe [storyId].
   final String id;
-  final String title;
-
-  /// Name in Stellenangaben, bei Geschichten leer.
-  final String book;
-  final List<String> parts;
   final List<Verse> verses;
 
-  /// Ganzes Buch: gezählt wird in Kapiteln statt in Teilen.
-  final bool chapters;
+  /// Zwischentitel aus der Übersetzung, nur bei Büchern.
+  final List<String> _parts;
 
-  String reference(Verse v) => '${v.book} ${v.chapter},${v.number}';
+  /// Ganzes Buch: gezählt wird in Kapiteln statt in Teilen.
+  bool get chapters => bookOf(id) >= 0;
+
+  String get title => chapters ? books[bookOf(id)].name : storyDef(slugOf(id)).title;
+  List<String> get parts => chapters ? _parts : [for (final (title, _) in storyDef(slugOf(id)).parts) title];
+
+  String reference(Verse v) => place(v.book, v.chapter, v.number);
 
   /// Überschrift am Anfang eines Abschnitts.
   String heading(Verse v) {
-    if (!chapters) return parts.length == 1 ? parts.single : 'Teil ${v.part + 1}: ${parts[v.part]}';
-    return parts[v.part].isEmpty && v.number == '1' ? '$_unit ${v.chapter}' : parts[v.part];
+    if (!chapters) return parts.length == 1 ? parts.single : '${tr('Teil', 'Part')} ${v.part + 1}: ${parts[v.part]}';
+    return parts[v.part].isEmpty && v.number == '1' ? _chapter(v) : parts[v.part];
   }
 
-  String get _unit => book == 'Psalm' ? 'Psalm' : 'Kapitel';
+  String _chapter(Verse v) => books[v.book].chapters == 150 ? place(v.book, v.chapter) : '${tr('Kapitel', 'Chapter')} ${v.chapter}';
 
   /// Was die Ansicht «Ganzes Kapitel» am Stück zeigt.
   int group(Verse v) => chapters ? v.chapter : v.part;
-  String groupTitle(Verse v) => chapters ? '$book ${v.chapter}' : parts[v.part];
+  String groupTitle(Verse v) => chapters ? place(v.book, v.chapter) : parts[v.part];
 
   /// Wo man gerade ist, für die Startseite.
-  String place(Verse v) {
+  String where(Verse v) {
     if (!chapters && parts.length == 1) return parts.single;
-    if (!chapters) return 'Teil ${v.part + 1} von ${parts.length}: ${parts[v.part]}';
-    return '$_unit ${v.chapter}${parts[v.part].isEmpty ? '' : ': ${parts[v.part]}'}';
+    if (!chapters) return '${tr('Teil', 'Part')} ${v.part + 1} ${tr('von', 'of')} ${parts.length}: ${parts[v.part]}';
+    return '${_chapter(v)}${parts[v.part].isEmpty ? '' : ': ${parts[v.part]}'}';
   }
 
   int partStart(int part) => verses.indexWhere((v) => v.part == part);
@@ -81,11 +85,11 @@ class Story {
       parts.add(p['title']! as String);
       var first = true;
       for (final v in (p['verses']! as List<Object?>).cast<List<Object?>>()) {
-        verses.add(Verse(parts.length - 1, m['book']! as String, v[0]! as int, '${v[1]}', v[2]! as String, first));
+        verses.add(Verse(parts.length - 1, bookOf(id), v[0]! as int, '${v[1]}', v[2]! as String, first));
         first = false;
       }
     }
-    return Story(id, m['title']! as String, m['book']! as String, parts, verses, chapters: m['chapters'] == true);
+    return Story(id, verses, parts);
   }
 
   /// Setzt eine Geschichte aus den Büchern [from] zusammen.
@@ -102,7 +106,7 @@ class Story {
         }
       }
     }
-    return Story(id, def.title, '', [for (final (title, _) in def.parts) title], verses);
+    return Story(id, verses);
   }
 
   static Future<Story> load(String id) async {

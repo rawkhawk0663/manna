@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'l10n.dart';
 import 'lock.dart';
 import 'scenes.dart';
 import 'theme.dart';
@@ -19,27 +20,27 @@ Future<void> showLookSheet(BuildContext context, Lock lock) => showModalBottomSh
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _row(context, 'Ansicht', [
-                  Choice(label: 'Vers für Vers', on: !info.wholeChapter, onTap: () => lock.look(wholeChapter: false)),
-                  Choice(label: 'Ganzes Kapitel', on: info.wholeChapter, onTap: () => lock.look(wholeChapter: true)),
+                _row(context, tr('Ansicht', 'View'), [
+                  Choice(label: tr('Vers für Vers', 'Verse by verse'), on: !info.wholeChapter, onTap: () => lock.look(wholeChapter: false)),
+                  Choice(label: tr('Ganzes Kapitel', 'Whole chapter'), on: info.wholeChapter, onTap: () => lock.look(wholeChapter: true)),
                 ]),
-                _row(context, 'Schriftgrösse', [
-                  for (final (i, name) in const ['Klein', 'Normal', 'Gross', 'Sehr gross'].indexed)
+                _row(context, tr('Schriftgrösse', 'Text size'), [
+                  for (final (i, name) in [tr('Klein', 'Small'), tr('Normal', 'Normal'), tr('Gross', 'Large'), tr('Sehr gross', 'Very large')].indexed)
                     Choice(label: name, on: info.textSize == i, onTap: () => lock.look(textSize: i)),
                 ]),
-                _row(context, 'Hell oder dunkel', [
-                  for (final (i, name) in const ['Wie das Handy', 'Hell', 'Dunkel'].indexed)
+                _row(context, tr('Hell oder dunkel', 'Light or dark'), [
+                  for (final (i, name) in [tr('Wie das Handy', 'Same as phone'), tr('Hell', 'Light'), tr('Dunkel', 'Dark')].indexed)
                     Choice(label: name, on: info.theme == i, onTap: () => lock.look(theme: i)),
                 ]),
-                _row(context, 'Bewegte Landschaften', [
-                  for (final (i, name) in const ['Wie das Handy', 'Immer', 'Nie'].indexed)
+                _row(context, tr('Bewegte Landschaften', 'Moving landscapes'), [
+                  for (final (i, name) in [tr('Wie das Handy', 'Same as phone'), tr('Immer', 'Always'), tr('Nie', 'Never')].indexed)
                     Choice(label: name, on: info.motion == i, onTap: () => lock.look(motion: i)),
                 ]),
                 if (info.motion == 0 && isStill(context, info))
                   Text(
                     info.powerSave
-                        ? 'Gerade stehen sie still, weil dein Handy Strom spart.'
-                        : 'Gerade stehen sie still, weil dein Handy Animationen reduziert.',
+                        ? tr('Gerade stehen sie still, weil dein Handy Strom spart.', 'They are still right now because your phone is saving power.')
+                        : tr('Gerade stehen sie still, weil dein Handy Animationen reduziert.', 'They are still right now because your phone reduces animations.'),
                     style: sans(15, color: context.muted),
                   ),
               ],
