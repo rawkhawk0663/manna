@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'bible.dart';
 import 'lock.dart';
 import 'look_sheet.dart';
+import 'scenes.dart';
 import 'story.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -15,7 +17,7 @@ class ReadingPage extends StatefulWidget {
   final Lock lock;
   final Story story;
 
-  /// Das Buch danach, falls es eines gibt.
+  /// Das Buch oder die Geschichte danach, falls es das gibt.
   final String? next;
   final VoidCallback? onNext;
 
@@ -57,6 +59,11 @@ class _ReadingPageState extends State<ReadingPage> {
     widget.lock.savePosition(verse);
   }
 
+  void _partRead(int part) {
+    final slug = slugOf(widget.story.id);
+    if (!widget.story.chapters && !widget.lock.value.hasRead(slug, part)) widget.lock.partRead(slug, part);
+  }
+
   @override
   void dispose() {
     _timer.cancel();
@@ -76,7 +83,7 @@ class _ReadingPageState extends State<ReadingPage> {
           return AnnotatedRegion<SystemUiOverlayStyle>(
             value: light ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
             child: Scaffold(
-              backgroundColor: info.wholeChapter ? null : MannaColors.night,
+              backgroundColor: info.wholeChapter ? null : Color(sceneOf(widget.story).sky),
               body: Stack(
                 children: [
                   Positioned.fill(
@@ -89,6 +96,7 @@ class _ReadingPageState extends State<ReadingPage> {
                             onNext: widget.onNext,
                             onReached: _reached,
                             onShown: _shown,
+                            onPart: _partRead,
                             footer: footer,
                           )
                         : VerseView(
@@ -100,6 +108,7 @@ class _ReadingPageState extends State<ReadingPage> {
                             onNext: widget.onNext,
                             onReached: _reached,
                             onShown: _shown,
+                            onPart: _partRead,
                             footer: footer,
                           ),
                   ),
@@ -153,7 +162,7 @@ class _ReadingPageState extends State<ReadingPage> {
       );
 }
 
-/// Weisser Knopf auf dem Nachthimmel.
+/// Weisser Knopf auf dem Himmel.
 final onNight = FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: MannaColors.ink);
 
 /// Ein Vers pro Bildschirm, nach oben wischen für den nächsten.
@@ -168,6 +177,7 @@ class VerseView extends StatefulWidget {
     required this.onNext,
     required this.onReached,
     required this.onShown,
+    required this.onPart,
     required this.footer,
   });
   final Story story;
@@ -178,6 +188,9 @@ class VerseView extends StatefulWidget {
   final VoidCallback? onNext;
   final ValueChanged<int> onReached;
   final ValueChanged<int> onShown;
+
+  /// Ein Teil ist zu Ende gelesen.
+  final ValueChanged<int> onPart;
   final Widget footer;
 
   @override
@@ -195,7 +208,12 @@ class _VerseViewState extends State<VerseView> {
     super.dispose();
   }
 
+  late int _page = widget.start;
+
   void _turned(int page) {
+    final before = _page;
+    _page = page;
+    if (page == before + 1 && (page == _verses.length || _verses[page].first)) widget.onPart(_verses[before].part);
     if (page < _verses.length) widget.onReached(page);
     widget.onShown(page < _verses.length ? words(_verses[page].text) : 0);
   }
@@ -206,7 +224,7 @@ class _VerseViewState extends State<VerseView> {
           final scene = (box.maxHeight * .24).clamp(120.0, 220.0);
           return Stack(
             children: [
-              Positioned(left: 0, right: 0, bottom: 0, height: scene, child: NightScene(still: widget.still)),
+              Positioned(left: 0, right: 0, bottom: 0, height: scene, child: SceneView(sceneOf(widget.story), still: widget.still)),
               Positioned.fill(
                 bottom: scene,
                 child: PageView.builder(
@@ -224,7 +242,7 @@ class _VerseViewState extends State<VerseView> {
       );
 
   Widget _verse(Verse v) {
-    const soft = Color(0xFFD9DAF2);
+    const soft = Color(0xE6FFFFFF);
     final heading = v.first ? widget.story.heading(v) : '';
     return SafeArea(
       bottom: false,
@@ -253,7 +271,7 @@ class _VerseViewState extends State<VerseView> {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Du hast ${widget.story.title} ganz gelesen', style: serif(28, color: Colors.white)),
+            Text('Ganz gelesen: ${widget.story.title}', style: serif(28, color: Colors.white)),
             const SizedBox(height: 20),
             if (widget.next != null) ...[
               FilledButton(style: onNight, onPressed: widget.onNext, child: Text('Weiter mit ${widget.next}')),
@@ -281,6 +299,7 @@ class ChapterView extends StatefulWidget {
     required this.onNext,
     required this.onReached,
     required this.onShown,
+    required this.onPart,
     required this.footer,
   });
   final Story story;
@@ -290,6 +309,9 @@ class ChapterView extends StatefulWidget {
   final VoidCallback? onNext;
   final ValueChanged<int> onReached;
   final ValueChanged<int> onShown;
+
+  /// Ein Teil ist zu Ende gelesen.
+  final ValueChanged<int> onPart;
   final Widget footer;
 
   @override
@@ -304,6 +326,7 @@ class _ChapterViewState extends State<ChapterView> {
   late List<GlobalKey> _keys;
   late int _words;
   double _countedAt = 0;
+  Timer? _atEnd;
 
   @override
   void initState() {
@@ -339,13 +362,19 @@ class _ChapterViewState extends State<ChapterView> {
   void _count() {
     final p = _scroll.position;
     _countedAt = p.pixels;
+    // Unten angekommen und kurz geblieben: Der Teil gilt als gelesen.
+    _atEnd?.cancel();
+    if (p.pixels >= p.maxScrollExtent - 8) _atEnd = Timer(const Duration(seconds: 8), () => widget.onPart(_chapter.last.part));
     final share = p.viewportDimension / (p.maxScrollExtent + p.viewportDimension);
     widget.onShown((_words * share).ceil());
   }
 
   bool _scrolled(ScrollNotification n) {
     if (n is ScrollUpdateNotification && (_scroll.offset - _countedAt).abs() > 120) _count();
-    if (n is ScrollEndNotification) _savePlace();
+    if (n is ScrollEndNotification) {
+      _count();
+      _savePlace();
+    }
     return false;
   }
 
@@ -362,6 +391,7 @@ class _ChapterViewState extends State<ChapterView> {
 
   @override
   void dispose() {
+    _atEnd?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -409,11 +439,23 @@ class _ChapterViewState extends State<ChapterView> {
                       ],
                       const SizedBox(height: 24),
                       if (after < story.verses.length)
-                        FilledButton(onPressed: () => _open(after), child: Text('Weiter: ${story.groupTitle(story.verses[after])}'))
+                        FilledButton(
+                          onPressed: () {
+                            widget.onPart(_chapter.last.part);
+                            _open(after);
+                          },
+                          child: Text('Weiter: ${story.groupTitle(story.verses[after])}'),
+                        )
                       else if (widget.next != null)
-                        FilledButton(onPressed: widget.onNext, child: Text('Weiter mit ${widget.next}'))
+                        FilledButton(
+                          onPressed: () {
+                            widget.onPart(_chapter.last.part);
+                            widget.onNext!();
+                          },
+                          child: Text('Weiter mit ${widget.next}'),
+                        )
                       else
-                        Text('Du hast ${story.title} ganz gelesen', style: serif(22, color: context.ink)),
+                        Text('Ganz gelesen: ${story.title}', style: serif(22, color: context.ink)),
                       if (_first > 0)
                         TextButton(
                           onPressed: () {

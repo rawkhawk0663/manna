@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:manna/library_page.dart';
+import 'package:manna/bible.dart';
 import 'package:manna/lock.dart';
 import 'package:manna/main.dart';
+import 'package:manna/scenes.dart';
+import 'package:manna/stories.dart';
 import 'package:manna/story.dart';
 
 /// Spielt den Android-Teil: merkt sich die Aufrufe und antwortet mit [state].
@@ -16,6 +18,7 @@ class FakeAndroid {
     'enabled': true, 'blocked': ['insta'], 'goalSec': 300, 'freeMinutes': 0, 'readSec': 0,
     'locked': true, 'free': false, 'openUntil': 0, 'emergencyLeft': true, 'blockedApp': 'Instagram',
     'story': 'josef', 'position': 0, 'usage': true, 'overlay': true, 'notify': true, 'battery': true, 'powerSave': false,
+    'places': <Object?, Object?>{}, 'done': <Object?>[],
   };
   final calls = <String>[];
 
@@ -23,6 +26,11 @@ class FakeAndroid {
         'locked': false, 'free': true, 'readSec': 0,
         'openUntil': DateTime.now().add(const Duration(hours: 5)).millisecondsSinceEpoch,
       });
+
+  void _place() {
+    final id = state['story']! as String;
+    if (!id.contains('/')) (state['places']! as Map)[slugOf(id)] = {'id': id, 'verse': state['position']};
+  }
 
   Future<Object?> answer(MethodCall call) async {
     calls.add(call.method);
@@ -38,7 +46,11 @@ class FakeAndroid {
         return state;
       case 'position':
         state['position'] = call.arguments;
-        return null;
+        _place();
+        return state;
+      case 'part':
+        (state['done']! as List).add(call.arguments);
+        return state;
       case 'look':
         state.addAll((call.arguments as Map).cast<String, Object?>());
         return state;
@@ -48,6 +60,7 @@ class FakeAndroid {
       case 'story':
         final a = call.arguments as Map;
         state.addAll({'story': a['story'], 'position': a['verse'] ?? 0});
+        _place();
         return state;
       case 'state' || 'emergency':
         return state;
@@ -56,7 +69,13 @@ class FakeAndroid {
   }
 }
 
-Story read(String id) => Story.parse(id, File('assets/bibel/$id.json').readAsStringSync());
+final _books = <String, Story>{};
+Story read(String id) {
+  if (bookOf(id) >= 0) return _books[id] ??= Story.parse(id, File('assets/bibel/$id.json').readAsStringSync());
+  return Story.compose(id, {
+    for (final p in storyDef(slugOf(id)).passages) p.book: read(bookId(Translation.of(id), p.book)),
+  });
+}
 
 void main() {
   late FakeAndroid android;
@@ -105,7 +124,11 @@ void main() {
 
   Future<void> close(WidgetTester t) => t.pumpWidget(const SizedBox());
 
-  setUp(() => android = FakeAndroid());
+  setUp(() {
+    android = FakeAndroid();
+    // Gemerkte Dateien aus einem früheren Test kommen sonst nie an.
+    rootBundle.clear();
+  });
 
   test('Josef ist vollständig und richtig geteilt', () {
     expect(story.parts, hasLength(7));
@@ -113,6 +136,43 @@ void main() {
     expect(story.verses.where((v) => v.first), hasLength(7));
     expect(story.reference(story.verses.first), '1. Mose 37,1');
     expect(story.reference(story.verses.last), '1. Mose 45,28');
+  });
+
+  test('Alle Geschichten sind vollständig, in jeder Übersetzung', () {
+    expect(stories.map((s) => s.slug).toSet(), hasLength(stories.length));
+    for (final s in stories) {
+      for (final t in Translation.values.where((t) => s.inNew || !t.onlyNew)) {
+        final x = read(storyId(t, s.slug));
+        for (final (i, (_, text)) in s.parts.indexed) {
+          final verses = x.verses.where((v) => v.part == i).toList();
+          final passages = Passage.parse(text);
+          expect(verses.where((v) => v.first), hasLength(1), reason: '${s.title} $i');
+          if (!t.onlyNew) {
+            expect((verses.first.chapter, int.parse(verses.first.number)), passages.first.from, reason: '${s.title} $i');
+            expect((verses.last.chapter, int.parse(verses.last.number)), passages.last.to, reason: '${s.title} $i');
+          }
+          expect(x.minutes(i), lessThanOrEqualTo(10));
+        }
+        if (t == Translation.schlachter) expect(x.allMinutes, s.minutes, reason: s.title);
+      }
+    }
+    expect(storyDef('josef').source, '1. Mose 37 und 39–45');
+    expect(storyDef('sturm').source, 'Markus 4; Matthäus 14');
+    expect(storyDef('trost').source, 'Psalm 23 und 121; Jesaja 43; Matthäus 11; Johannes 14; Römer 8; Offenbarung 21');
+  });
+
+  test('Jede Geschichte hat ihre Landschaft, und der Text darauf ist gut lesbar', () {
+    double contrast(Color c) => 1.05 / (c.computeLuminance() + .05);
+    expect(scenes.keys, containsAll(stories.map((s) => s.slug)));
+    for (final MapEntry(:key, :value) in scenes.entries) {
+      expect(contrast(Color(value.sky)), greaterThan(5.5), reason: key);
+      for (final s in [...value.motif, ...value.behind]) {
+        expect(s.outline.getBounds().isEmpty, isFalse, reason: '$key ${s.path}');
+      }
+    }
+    for (var i = 0; i < books.length; i++) {
+      sceneOf(read(bookId(i < firstNew ? Translation.schlachter : Translation.volx, i)));
+    }
   });
 
   test('Die Uhr wartet, wenn ein Vers zu lange stehen bleibt', () {
@@ -336,7 +396,7 @@ void main() {
   testWidgets('Volxbibel wählen: Buch, Kapitel, lesen, nächstes Buch', (t) async {
     await start(t);
     await save(t, 'start_neu');
-    await t.tap(find.text('Anderen Text wählen'));
+    await t.tap(find.text('Bibel aufschlagen'));
     await t.pump();
     await t.pump(const Duration(seconds: 1));
     await t.tap(find.text('Volxbibel'));
@@ -363,6 +423,115 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     expect(find.textContaining('Kapitel 3'), findsOneWidget);
     await save(t, 'start_volx');
+    await close(t);
+  });
+
+  Future<void> settle(WidgetTester t) async {
+    // Bücher werden in echter Zeit geladen, eines nach dem anderen.
+    for (var i = 0; i < 6; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await t.pump();
+    }
+    await t.pump(const Duration(seconds: 1));
+  }
+
+  testWidgets('Geschichte wählen, lesen, Fortschritt sehen, Übersetzung wechseln', (t) async {
+    android.state['done'] = <Object?>['josef/0', 'josef/1', 'schoepfung/0', 'schoepfung/1'];
+    await start(t);
+    await t.tap(find.text('Geschichten'));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('gelesen'), findsOneWidget);
+    await save(t, 'geschichten');
+    await t.tap(find.text('Jesus'));
+    await t.pump();
+    await save(t, 'geschichten_jesus');
+    await t.scrollUntilVisible(find.text('Der Sturm'), 200, scrollable: find.byType(Scrollable).last);
+    await t.ensureVisible(find.text('Der Sturm'));
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.text('Der Sturm'));
+    await settle(t);
+    await settle(t);
+    expect(find.text('Volxbibel'), findsOneWidget);
+    await save(t, 'geschichte');
+    await t.tap(find.text('Der Wind legt sich'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(android.state['story'], 'sturm');
+    expect(find.text('Markus 4,35'), findsOneWidget);
+    await save(t, 'sturm');
+    for (var i = 0; i < 7; i++) {
+      await t.fling(find.byType(PageView), const Offset(0, -300), 1500);
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Matthäus 14,22'), findsOneWidget);
+    expect(android.state['done'], contains('sturm/0'));
+    expect(android.state['done'], isNot(contains('sturm/1')));
+    await t.tap(find.byTooltip('Schliessen'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Teil 2 von 2: Auf dem Wasser'), findsOneWidget);
+    await t.tap(find.text('Geschichten'));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('1 von 2 gelesen'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Der Sturm'), 200, scrollable: find.byType(Scrollable).last);
+    await t.ensureVisible(find.text('Der Sturm'));
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.text('Der Sturm'));
+    await settle(t);
+    await t.tap(find.text('Volxbibel'));
+    await settle(t);
+    await settle(t);
+    await t.tap(find.text('Weiterlesen'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(android.state['story'], 'sturm@volx');
+    expect(find.text('Matthäus 14,22'), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('Am Ende geht es mit der nächsten Geschichte weiter', (t) async {
+    story = read('kana@volx');
+    addTearDown(() => story = read('josef'));
+    android.state.addAll({'story': 'kana@volx', 'position': story.verses.length - 1});
+    await start(t);
+    await t.tap(find.text('Weiterlesen'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await t.fling(find.byType(PageView), const Offset(0, -300), 1500);
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Ganz gelesen: Die Hochzeit in Kana'), findsOneWidget);
+    expect(android.state['done'], ['kana/0']);
+    await save(t, 'ende');
+    await t.tap(find.text('Weiter mit «Der Sturm»'));
+    await settle(t);
+    await settle(t);
+    expect(android.state['story'], 'sturm@volx');
+    await close(t);
+  });
+
+  testWidgets('Lange Geschichte im Dunkeln, mit grosser Schrift', (t) async {
+    android.state['theme'] = 2;
+    android.state['done'] = <Object?>['josef/0', 'josef/1'];
+    (android.state['places']! as Map)['josef'] = {'id': 'josef', 'verse': 65};
+    await start(t, text: 1.3, size: const Size(360, 780));
+    await t.tap(find.text('Geschichten'));
+    await t.pump(const Duration(seconds: 1));
+    await t.scrollUntilVisible(find.text('Josef'), 200, scrollable: find.byType(Scrollable).last);
+    await t.ensureVisible(find.text('Josef'));
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.text('Josef'));
+    await settle(t);
+    await settle(t);
+    expect(t.takeException(), isNull);
+    expect(find.text('gelesen'), findsNWidgets(2));
+    await save(t, 'josef_dunkel');
+    await t.tap(find.text('Weiterlesen'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(android.state['position'], 65);
     await close(t);
   });
 

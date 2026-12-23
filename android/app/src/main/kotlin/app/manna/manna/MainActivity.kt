@@ -75,7 +75,8 @@ class MainActivity : FlutterActivity() {
                         call.argument<Int>("verse")?.let { LockStore.setPosition(this, it) }
                         result.success(state())
                     }
-                    "position" -> { LockStore.setPosition(this, call.arguments as Int); result.success(null) }
+                    "position" -> { LockStore.setPosition(this, call.arguments as Int); result.success(state()) }
+                    "part" -> { LockStore.setDone(this, call.arguments as String); result.success(state()) }
                     "ask" -> { ask(call.arguments as String); result.success(null) }
                     "openBlocked" -> {
                         val open = blockedApp?.let { packageManager.getLaunchIntentForPackage(it) }
@@ -121,6 +122,8 @@ class MainActivity : FlutterActivity() {
             "blockedApp" to blockedApp?.let { label(it) },
             "story" to LockStore.story(this),
             "position" to LockStore.position(this),
+            "places" to LockStore.places(this),
+            "done" to LockStore.done(this).toList(),
             "usage" to Permissions.usage(this),
             "overlay" to Permissions.overlay(this),
             "notify" to Permissions.notify(this),

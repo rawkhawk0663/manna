@@ -34,6 +34,15 @@ class LockInfo {
   String get story => _get('story', 'josef');
   int get position => _get('position', 0);
 
+  /// Wo man in jeder Geschichte zuletzt war: Kennung mit Übersetzung und Vers.
+  ({String id, int verse})? placeIn(String slug) => switch (_get<Map<Object?, Object?>>('places', const {})[slug]) {
+        {'id': final String id, 'verse': final int verse} => (id: id, verse: verse),
+        _ => null,
+      };
+
+  /// Gelesene Teile, z. B. «josef/0».
+  bool hasRead(String slug, int part) => _get<List<Object?>>('done', const []).contains('$slug/$part');
+
   /// Darstellung: ganzes Kapitel statt einzelner Verse, Schriftgrösse 0 bis 3,
   /// 0 wie das Handy, 1 hell, 2 dunkel.
   bool get wholeChapter => _get('wholeChapter', false);
@@ -89,7 +98,8 @@ class Lock extends ValueNotifier<LockInfo> {
 
   /// Wechselt den Text. Ohne [verse] geht es am gemerkten Ort weiter.
   Future<void> openStory(String id, {int? verse}) => _call('story', {'story': id, 'verse': ?verse});
-  Future<void> savePosition(int verse) => _channel.invokeMethod('position', verse);
+  Future<void> savePosition(int verse) => _call('position', verse);
+  Future<void> partRead(String slug, int part) => _call('part', '$slug/$part');
   Future<void> openBlocked() => _channel.invokeMethod('openBlocked');
   Future<void> goHome() => _channel.invokeMethod('goHome');
 

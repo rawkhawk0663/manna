@@ -4,13 +4,15 @@
 |---|---|---|
 | 1 | **Sperre:** freie App-Auswahl, Lesezeit, einstellbare freie Zeit, Hinweis 1 Minute vorher, Notausgang. Eine Geschichte zum Lesen. | fertig, Sperre funktioniert laut Test auf den Handys |
 | 2 | **Lesen:** ganze Bibel in Schlachter 1951 und Luther 1912, ganzes Kapitel, Schriftgrösse, dunkle Ansicht. Dazu die Volxbibel (Neues Testament). | gebaut, Test auf den Handys offen |
-| 3 | **Geschichten:** Auswahl von etwa 40 Geschichten in kurzen Abschnitten, Fortschritt, eigene Landschaft pro Geschichte | offen |
+| 3 | **Geschichten:** 45 Geschichten und Sammlungen in kurzen Abschnitten, Fortschritt, eigene Landschaft pro Geschichte | gebaut, Test auf den Handys offen |
 | 4 | **Brücke und Feinschliff:** Lesen in anderen Bibel-Apps zählt mit, Lesezeichen, Suche | offen |
 
 ## Entscheide
 - Volxbibel: Nur das Neue Testament ist frei lizenziert. Vom Alten Testament sind ohne Erlaubnis des Verlags höchstens 250 Verse erlaubt.
 - Jedes Buch merkt sich seinen Leseplatz. Beim Wechsel der Übersetzung geht es an derselben Stelle weiter.
 - Alle Übersetzungen folgen der Verszählung ihrer Vorlage. In einzelnen Kapiteln weicht sie von gedruckten deutschen Bibeln ab.
+- Der Fortschritt gilt pro Geschichte, egal in welcher Übersetzung. Ein Teil ist gelesen, wenn man über sein Ende hinauswischt (ganzes Kapitel: unten ankommt).
+- In der Liste stehen die Landschaften still, beim Lesen bewegen sie sich.
 - Der Tag beginnt um 4 Uhr früh, damit um Mitternacht keine Sperre kommt.
 - Bleibt ein Vers lange stehen, wartet die Uhr bis zum nächsten Wischen.
 - Solange gesperrt ist, lassen sich die Einstellungen der Sperre nicht ändern.

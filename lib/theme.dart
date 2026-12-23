@@ -8,7 +8,6 @@ abstract final class MannaColors {
   static const muted = Color(0xFF4B6066);
   static const line = Color(0x1F10272D);
   static const mist = Color(0xFFE9F1EE);
-  static const night = Color(0xFF33397E);
 }
 
 /// Die Schriften sind variabel: Die Stärke steht zusätzlich als Achse da.

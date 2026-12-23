@@ -56,15 +56,42 @@ object LockStore {
         theme?.let { putInt("theme", it) }
     }.apply()
 
-    /** Was gerade gelesen wird: Dateiname unter assets/bibel. */
+    /** Was gerade gelesen wird: ein Buch («l12/43») oder eine Geschichte («jona», «jona@l12»). */
     fun story(c: Context) = prefs(c).getString("story", JOSEF)!!
-    fun setStory(c: Context, id: String) = prefs(c).edit().putString("story", id).apply()
+    fun setStory(c: Context, id: String) = prefs(c).edit().putString("story", id).apply {
+        if (!id.contains('/')) putString("text/${slug(id)}", id)
+    }.apply()
 
     /** Leseplatz: der wievielte Vers. Jeder Text hat seinen eigenen. */
-    fun position(c: Context) = prefs(c).getInt(positionKey(c), 0)
-    fun setPosition(c: Context, value: Int) = prefs(c).edit().putInt(positionKey(c), value).apply()
+    fun position(c: Context) = prefs(c).getInt(positionKey(story(c)), 0)
+    fun setPosition(c: Context, value: Int) = prefs(c).edit().putInt(positionKey(story(c)), value).apply {
+        // Den Stand aus Version 0.2 festhalten, bevor sich der Leseplatz ändert.
+        putStringSet("done", done(c))
+    }.apply()
+
+    /** Wo man in jeder Geschichte zuletzt war, nach Geschichte. */
+    fun places(c: Context): Map<String, Map<String, Any>> {
+        val p = prefs(c)
+        val ids = p.all.filterKeys { it.startsWith("text/") }.map { (k, v) -> k.removePrefix("text/") to v as String }.toMap()
+        // Bis Version 0.2 gab es nur Josef, und er stand nicht in dieser Liste.
+        val all = if (p.contains("position")) mapOf(JOSEF to JOSEF) + ids else ids
+        return all.mapValues { (_, id) -> mapOf("id" to id, "verse" to p.getInt(positionKey(id), 0)) }
+    }
+
+    /** Gelesene Teile der Geschichten, z. B. «josef/0». */
+    fun done(c: Context): Set<String> = prefs(c).let {
+        it.getStringSet("done", null)?.toSet() ?: josefParts(it.getInt("position", 0))
+    }
+
+    fun setDone(c: Context, part: String) = prefs(c).edit().putStringSet("done", done(c) + part).apply()
+
+    /** Bis Version 0.2 zählte nur der Leseplatz: Alles davor gilt als gelesen. */
+    internal fun josefParts(position: Int): Set<String> =
+        listOf(36, 59, 82, 139, 177, 245).withIndex().filter { position >= it.value }.map { "$JOSEF/${it.index}" }.toSet()
+
+    private fun slug(id: String) = id.substringBefore('@')
 
     // Josef behält den Namen aus Version 0.1.2, damit der Leseplatz bleibt.
-    private fun positionKey(c: Context) = story(c).let { if (it == JOSEF) "position" else "position/$it" }
+    private fun positionKey(id: String) = if (id == JOSEF) "position" else "position/$id"
     private const val JOSEF = "josef"
 }

@@ -18,7 +18,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/bibel/
     - assets/bibel/s51/
     - assets/bibel/l12/
     - assets/bibel/volx/

@@ -2,11 +2,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'bible.dart';
 import 'home_page.dart';
 import 'library_page.dart';
 import 'lock.dart';
 import 'lock_page.dart';
 import 'reading_page.dart';
+import 'stories.dart';
+import 'stories_page.dart';
 import 'story.dart';
 import 'theme.dart';
 
@@ -73,6 +76,7 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
+  static const _reading = 'lesen';
   int _tab = 0;
   String? _lastBlocked;
   late Story _story = widget.story;
@@ -90,7 +94,10 @@ class _ShellState extends State<Shell> {
   /// Wollte man gerade eine gesperrte App öffnen, gehört der Sperrbildschirm nach vorne.
   void _blockedChanged() {
     final app = widget.lock.value.blockedApp;
-    if (app != null && app != _lastBlocked && _tab != 0) setState(() => _tab = 0);
+    if (app != null && app != _lastBlocked) {
+      Navigator.popUntil(context, (r) => r.isFirst || r.settings.name == _reading);
+      if (_tab != 0) setState(() => _tab = 0);
+    }
     _lastBlocked = app;
   }
 
@@ -102,43 +109,66 @@ class _ShellState extends State<Shell> {
   }
 
   void _read() {
-    final i = bookOf(_story.id);
-    final next = i >= 0 && i + 1 < books.length ? i + 1 : null;
+    final t = Translation.of(_story.id);
+    final book = bookOf(_story.id);
+    final (String, VoidCallback)? next;
+    if (book >= 0) {
+      next = book + 1 < books.length ? (books[book + 1].name, () => _openBook(bookId(t, book + 1), chapter: 1)) : null;
+    } else {
+      final after = storyAfter(slugOf(_story.id), t);
+      next = after == null ? null : ('«${after.title}»', () => _openNext(storyId(t, after.slug)));
+    }
     Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => ReadingPage(
-          lock: widget.lock,
-          story: _story,
-          next: next == null ? null : books[next].name,
-          onNext: next == null ? null : () => _open(bookId(Translation.of(_story.id), next), chapter: 1),
-        ),
+        settings: const RouteSettings(name: _reading),
+        builder: (_) => ReadingPage(lock: widget.lock, story: _story, next: next?.$1, onNext: next?.$2),
       ),
     );
   }
 
-  Future<void> _open(String id, {int? chapter}) async {
+  Future<void> _openBook(String id, {int? chapter}) async {
     final story = await Story.load(id);
     int? verse;
     if (chapter != null) {
       verse = story.startOf(chapter);
-    } else if (id != _story.id && bookOf(id) >= 0 && bookOf(id) == bookOf(_story.id)) {
+    } else if (id != _story.id && bookOf(id) == bookOf(_story.id)) {
       // Andere Übersetzung desselben Buchs: an derselben Stelle weiter
       verse = story.find(_story.verses[widget.lock.value.position.clamp(0, _story.verses.length - 1)]);
     }
-    await widget.lock.openStory(id, verse: verse);
+    await _open(story, verse);
+  }
+
+  Future<void> _openNext(String id) async {
+    final story = await Story.load(id);
+    await _open(story, await resume(widget.lock.value, story));
+  }
+
+  /// Ohne [verse] geht es dort weiter, wo man aufgehört hat.
+  Future<void> _open(Story story, int? verse) async {
+    await widget.lock.openStory(story.id, verse: verse);
     if (!mounted) return;
-    setState(() => _story = story);
+    setState(() {
+      _story = story;
+      _tab = 0;
+    });
     Navigator.popUntil(context, (r) => r.isFirst);
     _read();
   }
 
-  void _choose() {
+  void _details(StoryDef def) => Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => StoryPage(lock: widget.lock, def: def, current: _story.id, onOpen: _open),
+        ),
+      );
+
+  void _bible() {
     final at = widget.lock.value.position.clamp(0, _story.verses.length - 1);
     Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => LibraryPage(current: _story, verse: _story.verses[at], onOpen: _open),
+        builder: (_) => LibraryPage(current: _story, verse: _story.verses[at], onOpen: _openBook),
       ),
     );
   }
@@ -160,21 +190,24 @@ class _ShellState extends State<Shell> {
           child: AnnotatedRegion<SystemUiOverlayStyle>(
             value: Theme.of(context).brightness == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
             child: Scaffold(
-              body: _tab == 0
-                  ? HomePage(
+              body: switch (_tab) {
+                0 => HomePage(
                       lock: widget.lock,
                       info: info,
                       story: _story,
                       onRead: _read,
-                      onChoose: _choose,
-                      onSetup: () => setState(() => _tab = 1),
-                    )
-                  : LockPage(lock: widget.lock, info: info),
+                      onBible: _bible,
+                      onSetup: () => setState(() => _tab = 2),
+                    ),
+                1 => StoriesPage(info: info, current: _story.id, onOpen: _details),
+                _ => LockPage(lock: widget.lock, info: info),
+              },
               bottomNavigationBar: NavigationBar(
                 selectedIndex: _tab,
                 onDestinationSelected: (i) => setState(() => _tab = i),
                 destinations: const [
                   NavigationDestination(icon: Icon(Icons.auto_stories_outlined), label: 'Lesen'),
+                  NavigationDestination(icon: Icon(Icons.landscape_outlined), label: 'Geschichten'),
                   NavigationDestination(icon: Icon(Icons.lock_outline), label: 'Sperre'),
                 ],
               ),

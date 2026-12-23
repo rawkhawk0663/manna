@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'lock.dart';
+import 'scenes.dart';
 import 'story.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -9,12 +10,12 @@ String clockTime(DateTime t) => '${t.hour}:${t.minute.toString().padLeft(2, '0')
 
 /// Startseite und Sperrbildschirm in einem.
 class HomePage extends StatelessWidget {
-  const HomePage({super.key, required this.lock, required this.info, required this.story, required this.onRead, required this.onChoose, required this.onSetup});
+  const HomePage({super.key, required this.lock, required this.info, required this.story, required this.onRead, required this.onBible, required this.onSetup});
   final Lock lock;
   final LockInfo info;
   final Story story;
   final VoidCallback onRead;
-  final VoidCallback onChoose;
+  final VoidCallback onBible;
   final VoidCallback onSetup;
 
   (String, String) get _words {
@@ -85,8 +86,8 @@ class HomePage extends StatelessWidget {
                             alignment: Alignment.centerLeft,
                             child: TextButton(
                               style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                              onPressed: onChoose,
-                              child: const Text('Anderen Text wählen'),
+                              onPressed: onBible,
+                              child: const Text('Bibel aufschlagen'),
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -133,7 +134,7 @@ class _StoryCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(height: 132, child: NightScene(still: still)),
+                  SizedBox(height: 132, child: SceneView(sceneOf(story), still: still)),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
                     child: Column(

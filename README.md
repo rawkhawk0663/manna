@@ -6,7 +6,8 @@ Zuerst lesen, dann scrollen. Manna sperrt auf dem Android-Handy die Apps, die du
 
 - **Sperre:** Apps, Lesezeit und freie Zeit bestimmst du selbst. Am Anfang gilt: 5 Minuten lesen, dann ist der ganze Tag frei (bis 4 Uhr früh).
 - **Lesen:** ein Vers pro Bildschirm zum Wischen oder ein ganzes Kapitel, vier Schriftgrössen, hell oder dunkel. Das rote Lesebändchen wächst mit. Ist es unten, sind die Apps offen.
-- **Texte:** ganze Bibel in Schlachter 1951 und Luther 1912, Neues Testament in der Volxbibel, dazu die Josefsgeschichte. Alles ohne Internet.
+- **Geschichten:** 45 Geschichten und Sammlungen von der Schöpfung bis zum Schiffbruch, in kurzen Teilen mit Lesezeit. Manna zeigt, was du schon gelesen hast, und jede Geschichte hat ihre eigene Landschaft.
+- **Texte:** ganze Bibel in Schlachter 1951 und Luther 1912, Neues Testament in der Volxbibel. Alles ohne Internet.
 - **Notausgang:** einmal pro Tag 5 Minuten.
 - **Privat:** Alles bleibt auf dem Handy. Die App hat keinen Zugriff aufs Internet.
 
