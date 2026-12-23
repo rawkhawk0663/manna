@@ -1,18 +1,25 @@
 import 'package:flutter/material.dart';
 
 import 'bible.dart';
+import 'lock.dart';
+import 'marks.dart';
+import 'search_page.dart';
 import 'story.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
 /// Die ganze Bibel. Ein Buch klappt seine Kapitel auf.
 class LibraryPage extends StatefulWidget {
-  const LibraryPage({super.key, required this.current, required this.verse, required this.onOpen});
+  const LibraryPage({super.key, required this.lock, required this.current, required this.verse, required this.onOpen, required this.onLook});
+  final Lock lock;
   final Story current;
   final Verse verse;
 
   /// Ohne Kapitel geht es dort weiter, wo man aufgehört hat.
   final void Function(String id, {int? chapter}) onOpen;
+
+  /// Aus Suche und Lesezeichen: Nach dem Lesen kommt man dorthin zurück.
+  final void Function(String id, {int? chapter, int? verse}) onLook;
 
   @override
   State<LibraryPage> createState() => _LibraryPageState();
@@ -31,6 +38,27 @@ class _LibraryPageState extends State<LibraryPage> {
       body: ListView(
         padding: EdgeInsets.fromLTRB(24, 8, 24, 24 + MediaQuery.viewPaddingOf(context).bottom),
         children: [
+          Material(
+            color: context.mist,
+            borderRadius: BorderRadius.circular(12),
+            child: ListTile(
+              leading: Icon(Icons.search, color: context.ink),
+              title: Text('Wort oder Stelle suchen', style: sans(17, color: context.ink)),
+              onTap: () => _push(SearchPage(translation: _translation, onOpen: widget.onLook)),
+            ),
+          ),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+            minTileHeight: 60,
+            leading: const Icon(Icons.bookmark, color: MannaColors.ribbon),
+            title: Text('Lesezeichen', style: sans(17, color: context.ink)),
+            trailing: ValueListenableBuilder(
+              valueListenable: widget.lock,
+              builder: (context, info, _) => Text('${info.bookmarks.length}', style: sans(17, strong: true, color: context.ink)),
+            ),
+            onTap: () => _push(MarksPage(lock: widget.lock, onOpen: widget.onLook)),
+          ),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 4,
@@ -61,6 +89,8 @@ class _LibraryPageState extends State<LibraryPage> {
       ),
     );
   }
+
+  void _push(Widget page) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
 
   Widget _book(BuildContext context, int i) {
     final b = books[i];

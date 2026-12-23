@@ -8,7 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:manna/bible.dart';
 import 'package:manna/lock.dart';
 import 'package:manna/main.dart';
+import 'package:manna/marks.dart';
 import 'package:manna/scenes.dart';
+import 'package:manna/search.dart';
 import 'package:manna/stories.dart';
 import 'package:manna/story.dart';
 
@@ -18,7 +20,7 @@ class FakeAndroid {
     'enabled': true, 'blocked': ['insta'], 'goalSec': 300, 'freeMinutes': 0, 'readSec': 0,
     'locked': true, 'free': false, 'openUntil': 0, 'emergencyLeft': true, 'blockedApp': 'Instagram',
     'story': 'josef', 'position': 0, 'usage': true, 'overlay': true, 'notify': true, 'battery': true, 'powerSave': false,
-    'places': <Object?, Object?>{}, 'done': <Object?>[],
+    'places': <Object?, Object?>{}, 'done': <Object?>[], 'marks': <Object?>[], 'readers': <Object?>[], 'motion': 0,
   };
   final calls = <String>[];
 
@@ -48,6 +50,9 @@ class FakeAndroid {
         state['position'] = call.arguments;
         _place();
         return state;
+      case 'marks':
+        state['marks'] = call.arguments;
+        return state;
       case 'part':
         (state['done']! as List).add(call.arguments);
         return state;
@@ -55,7 +60,11 @@ class FakeAndroid {
         state.addAll((call.arguments as Map).cast<String, Object?>());
         return state;
       case 'save':
-        state.addAll((call.arguments as Map).cast<String, Object?>());
+        final change = (call.arguments as Map).cast<String, Object?>();
+        if (change['readers'] case final List<Object?> ids) {
+          change['readers'] = [for (final id in ids) {'id': id, 'name': id}];
+        }
+        state.addAll(change);
         return state;
       case 'story':
         final a = call.arguments as Map;
@@ -440,7 +449,7 @@ void main() {
     await start(t);
     await t.tap(find.text('Geschichten'));
     await t.pump(const Duration(seconds: 1));
-    expect(find.text('gelesen'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
     await save(t, 'geschichten');
     await t.tap(find.text('Jesus'));
     await t.pump();
@@ -526,12 +535,181 @@ void main() {
     await settle(t);
     await settle(t);
     expect(t.takeException(), isNull);
-    expect(find.text('gelesen'), findsNWidgets(2));
+    expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+    expect(find.byIcon(Icons.circle_outlined), findsWidgets);
     await save(t, 'josef_dunkel');
     await t.tap(find.text('Weiterlesen'));
     await t.pump();
     await t.pump(const Duration(seconds: 1));
     expect(android.state['position'], 65);
+    await close(t);
+  });
+
+  testWidgets('Jede Landschaft bewegt sich sichtbar', (t) async {
+    Future<ByteData> draw(Scene s, double at) async {
+      final r = ui.PictureRecorder();
+      ScenePainter(s, ValueNotifier(at)).paint(Canvas(r), const Size(360, 170));
+      final image = await r.endRecording().toImage(360, 170);
+      return (await image.toByteData())!;
+    }
+
+    await t.runAsync(() async {
+      for (final MapEntry(:key, :value) in scenes.entries) {
+        final a = await draw(value, 1), b = await draw(value, 4);
+        var changed = 0;
+        for (var i = 0; i < a.lengthInBytes; i += 4) {
+          final d = (a.getUint8(i) - b.getUint8(i)).abs() + (a.getUint8(i + 1) - b.getUint8(i + 1)).abs() + (a.getUint8(i + 2) - b.getUint8(i + 2)).abs();
+          if (d > 18) changed++;
+        }
+        expect(changed, greaterThan(150), reason: key);
+      }
+    });
+  });
+
+  testWidgets('Landschaft steht beim Stromsparen still, ausser man will es anders', (t) async {
+    double time() => t
+        .widgetList<CustomPaint>(find.descendant(of: find.byType(SceneView), matching: find.byType(CustomPaint)))
+        .map((c) => (c.painter! as ScenePainter).time.value)
+        .first;
+    android.state['powerSave'] = true;
+    await start(t);
+    expect(time(), 0);
+    await close(t);
+    android.state['motion'] = 1;
+    await start(t);
+    expect(time(), greaterThan(1));
+    await close(t);
+  });
+
+  test('Suche versteht Schreibweisen und Stellen', () {
+    final index = Index.build({
+      for (final b in [0, 42]) b: File('assets/bibel/${bookId(Translation.schlachter, b)}.json').readAsStringSync(),
+    });
+    expect(index.find('josef').length, greaterThan(100));
+    expect(index.find('Joseph').length, index.find('josef').length);
+    expect(index.find('gott hat die welt so geliebt').first.reference, 'Johannes 3,16');
+    expect(index.find('welt geliebt gott').map((e) => e.reference), contains('Johannes 3,16'));
+    expect(index.find('gute hirte'), isEmpty);
+    expect(index.find(loosen('gute Hirte')).map((e) => e.reference), contains('Johannes 10,11'));
+    expect(index.find('x'), isEmpty);
+    const text = 'Joseph aber sprach: daß';
+    expect([for (final (a, b) in hits(text, 'josef dass')) text.substring(a, b)], ['Joseph', 'daß']);
+
+    expect(parseReference('Johannes 3,16'), (book: 42, chapter: 3, verse: 16));
+    expect(parseReference('joh 3 16'), (book: 42, chapter: 3, verse: 16));
+    expect(parseReference('1.Mose 1'), (book: 0, chapter: 1, verse: null));
+    expect(parseReference('1 Mo 50:2'), (book: 0, chapter: 50, verse: 2));
+    expect(parseReference('Psalm 23'), (book: 18, chapter: 23, verse: null));
+    expect(parseReference('Röm 8'), (book: 44, chapter: 8, verse: null));
+    expect(parseReference('2. Könige 5'), (book: 11, chapter: 5, verse: null));
+    expect(parseReference('Johannes 99'), null);
+    expect(parseReference('Liebe'), null);
+  });
+
+  test('Lesezeichen gelten in jeder Übersetzung', () {
+    for (var i = 0; i < books.length; i++) {
+      expect(bookNamed(read(bookId(i < firstNew ? Translation.luther : Translation.volx, i)).verses.first.book), i);
+    }
+    final luther = read('l12/40'), volx = read('volx/40');
+    final v = luther.verses.firstWhere((v) => luther.reference(v) == 'Matthäus 5,47');
+    final m = Mark.parse('${Mark.of(luther, v)}')!;
+    expect('$m', 'l12/40:5:47');
+    expect(volx.verses.where(m.marks).single.number, '46–47');
+    expect(Mark.parse('Unsinn'), null);
+  });
+
+  testWidgets('Lesezeichen setzen, finden, öffnen, entfernen', (t) async {
+    await start(t);
+    await t.tap(find.text('Lesen').first);
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.byTooltip('Lesezeichen setzen'));
+    await t.pump();
+    expect(android.state['marks'], ['s51/01:37:1']);
+    expect(find.byTooltip('Lesezeichen entfernen'), findsOneWidget);
+    await save(t, 'lesezeichen_vers');
+    android.state['wholeChapter'] = true;
+    await t.pump(const Duration(seconds: 1));
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.textContaining(story.verses[1].text, findRichText: true));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.text('Lesezeichen setzen'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(android.state['marks'], ['s51/01:37:2', 's51/01:37:1']);
+    await save(t, 'lesezeichen_kapitel');
+    await t.tap(find.byTooltip('Schliessen'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.text('Bibel aufschlagen'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await save(t, 'bibel');
+    await t.tap(find.text('Lesezeichen'));
+    await settle(t);
+    await save(t, 'lesezeichen');
+    await t.tap(find.byTooltip('Lesezeichen entfernen').first);
+    await t.pump(const Duration(seconds: 1));
+    expect(android.state['marks'], ['s51/01:37:1']);
+    await t.pump();
+    await t.tap(find.textContaining('1. Mose 37,1,'));
+    await settle(t);
+    expect(android.state['story'], 's51/01');
+    await t.tap(find.byTooltip('Schliessen'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.textContaining('1. Mose 37,1,'), findsOneWidget, reason: 'zurück bei den Lesezeichen');
+    await close(t);
+  });
+
+  testWidgets('Suchen und den Vers öffnen', (t) async {
+    await start(t);
+    await t.tap(find.text('Bibel aufschlagen'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.text('Wort oder Stelle suchen'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    for (var i = 0; i < 40; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await t.pump();
+    }
+    await t.enterText(find.byType(TextField), 'gute Hirte');
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('Verse'), findsOneWidget);
+    await save(t, 'suche');
+    await t.tap(find.text('Johannes 10,11'));
+    await settle(t);
+    expect(android.state['story'], 's51/43');
+    expect(find.text('Johannes 10,11'), findsOneWidget);
+    await t.tap(find.byTooltip('Schliessen'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await t.enterText(find.byType(TextField), 'Psalm 23');
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('Psalm 23 öffnen'), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('Andere Bibel-Apps: öffnen und auswählen, gesperrte fehlen', (t) async {
+    android.free();
+    android.state['readers'] = [{'id': 'youversion', 'name': 'Bibel'}];
+    await start(t);
+    await save(t, 'start_bruecke');
+    await t.ensureVisible(find.text('In «Bibel» lesen'));
+    await t.tap(find.text('In «Bibel» lesen'));
+    await t.pump();
+    expect(android.calls, contains('openReader'));
+    await t.tap(find.text('Sperre'));
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.text('Andere Bibel-Apps'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Instagram'), findsNothing);
+    await t.tap(find.text('Kamera'));
+    await t.pump(const Duration(seconds: 1));
+    expect([for (final r in android.state['readers']! as List) (r as Map)['id']], unorderedEquals(['youversion', 'kamera']));
     await close(t);
   });
 

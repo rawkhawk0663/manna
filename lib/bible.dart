@@ -29,6 +29,9 @@ const firstNew = 39;
 /// Dateiname eines Buchs, z. B. «s51/43».
 String bookId(Translation t, int book) => '${t.folder}/${'${book + 1}'.padLeft(2, '0')}';
 
+/// Nummer eines Buchs nach seinem Namen in Stellenangaben («Psalm 23»).
+int bookNamed(String name) => books.indexWhere((b) => b.name == (name == 'Psalm' ? 'Psalmen' : name));
+
 /// Kennung einer Geschichte, z. B. «jona» oder «jona@l12».
 String storyId(Translation t, String slug) => t == Translation.schlachter ? slug : '$slug@${t.folder}';
 String slugOf(String id) => id.split('@').first;

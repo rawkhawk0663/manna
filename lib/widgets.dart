@@ -72,3 +72,17 @@ class _RibbonPainter extends CustomPainter {
   @override
   bool shouldRepaint(_RibbonPainter old) => old.progress != progress || old.start != start;
 }
+
+/// Der Haken bei gelesenen Teilen, sonst ein leerer Kreis.
+class ReadCheck extends StatelessWidget {
+  const ReadCheck(this.read, {super.key});
+  final bool read;
+
+  @override
+  Widget build(BuildContext context) => Icon(
+        read ? Icons.check_circle : Icons.circle_outlined,
+        size: 28,
+        color: read ? context.petrol : context.ink.withValues(alpha: .3),
+        semanticLabel: read ? 'gelesen' : 'noch nicht gelesen',
+      );
+}

@@ -61,6 +61,19 @@ class LockPage extends StatelessWidget {
             onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AppsPage(lock: lock))),
           ),
           const Divider(),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            minTileHeight: 64,
+            title: Text('Andere Bibel-Apps', style: sans(18)),
+            subtitle: Text(
+              info.readers.isEmpty ? 'Lesen in diesen Apps zählt auch' : info.readers.map((r) => r.name).join(', '),
+              style: sans(15, color: context.muted),
+            ),
+            trailing: Text(info.readers.isEmpty ? 'Auswählen' : '${info.readers.length}', style: sans(17, strong: true)),
+            enabled: !fixed,
+            onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AppsPage(lock: lock, readers: true))),
+          ),
+          const Divider(),
           _Choice(
             title: 'Zuerst lesen',
             value: '${info.goalSec ~/ 60} Min',

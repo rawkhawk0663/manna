@@ -14,6 +14,7 @@ object LockStore {
         return LockState(
             enabled = p.getBoolean("enabled", d.enabled),
             blocked = p.getStringSet("blocked", d.blocked)!!.toSet(),
+            readers = p.getStringSet("readers", d.readers)!!.toSet(),
             goalSec = p.getInt("goalSec", d.goalSec),
             freeMinutes = p.getInt("freeMinutes", d.freeMinutes),
             readSec = p.getInt("readSec", 0),
@@ -30,6 +31,7 @@ object LockStore {
         prefs(c).edit()
             .putBoolean("enabled", s.enabled)
             .putStringSet("blocked", s.blocked)
+            .putStringSet("readers", s.readers)
             .putInt("goalSec", s.goalSec)
             .putInt("freeMinutes", s.freeMinutes)
             .putInt("readSec", s.readSec)
@@ -47,14 +49,20 @@ object LockStore {
             "wholeChapter" to it.getBoolean("wholeChapter", false),
             "textSize" to it.getInt("textSize", 1),
             "theme" to it.getInt("theme", 0),
+            "motion" to it.getInt("motion", 0),
         )
     }
 
-    fun setLook(c: Context, wholeChapter: Boolean?, textSize: Int?, theme: Int?) = prefs(c).edit().apply {
+    fun setLook(c: Context, wholeChapter: Boolean?, textSize: Int?, theme: Int?, motion: Int?) = prefs(c).edit().apply {
         wholeChapter?.let { putBoolean("wholeChapter", it) }
         textSize?.let { putInt("textSize", it) }
         theme?.let { putInt("theme", it) }
+        motion?.let { putInt("motion", it) }
     }.apply()
+
+    /** Lesezeichen, neueste zuerst, eines pro Zeile (Aufbau siehe marks.dart). */
+    fun marks(c: Context): List<String> = prefs(c).getString("marks", "")!!.lines().filter { it.isNotEmpty() }
+    fun setMarks(c: Context, marks: List<String>) = prefs(c).edit().putString("marks", marks.joinToString("\n")).apply()
 
     /** Was gerade gelesen wird: ein Buch («l12/43») oder eine Geschichte («jona», «jona@l12»). */
     fun story(c: Context) = prefs(c).getString("story", JOSEF)!!

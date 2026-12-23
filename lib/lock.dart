@@ -40,6 +40,15 @@ class LockInfo {
         _ => null,
       };
 
+  /// Lesezeichen als Text, siehe marks.dart.
+  List<String> get marks => _get<List<Object?>>('marks', const []).cast<String>();
+
+  /// Andere Bibel-Apps auf diesem Handy, deren Zeit mitzählt.
+  List<({String id, String name})> get readers => [
+        for (final m in _get<List<Object?>>('readers', const []).cast<Map<Object?, Object?>>())
+          (id: m['id']! as String, name: m['name']! as String),
+      ];
+
   /// Gelesene Teile, z. B. «josef/0».
   bool hasRead(String slug, int part) => _get<List<Object?>>('done', const []).contains('$slug/$part');
 
@@ -48,6 +57,9 @@ class LockInfo {
   bool get wholeChapter => _get('wholeChapter', false);
   int get textSize => _get('textSize', 1).clamp(0, 3);
   int get theme => _get('theme', 0);
+
+  /// Bewegte Landschaften: 0 wie das Handy (steht beim Stromsparen still), 1 immer, 2 nie.
+  int get motion => _get('motion', 0);
 
   bool get usage => _get('usage', false);
   bool get overlay => _get('overlay', false);
@@ -84,15 +96,16 @@ class Lock extends ValueNotifier<LockInfo> {
   Future<void> refresh() => _call('state');
   Future<void> read(int seconds) => _call('read', seconds);
   Future<void> emergency() => _call('emergency');
-  Future<void> save({bool? enabled, Set<String>? blocked, int? goalSec, int? freeMinutes}) => _call('save', {
+  Future<void> save({bool? enabled, Set<String>? blocked, Set<String>? readers, int? goalSec, int? freeMinutes}) => _call('save', {
         'enabled': ?enabled,
         'blocked': ?blocked?.toList(),
+        'readers': ?readers?.toList(),
         'goalSec': ?goalSec,
         'freeMinutes': ?freeMinutes,
       });
 
-  Future<void> look({bool? wholeChapter, int? textSize, int? theme}) =>
-      _call('look', {'wholeChapter': ?wholeChapter, 'textSize': ?textSize, 'theme': ?theme});
+  Future<void> look({bool? wholeChapter, int? textSize, int? theme, int? motion}) =>
+      _call('look', {'wholeChapter': ?wholeChapter, 'textSize': ?textSize, 'theme': ?theme, 'motion': ?motion});
 
   Future<void> ask(String permission) => _channel.invokeMethod('ask', permission);
 
@@ -100,6 +113,8 @@ class Lock extends ValueNotifier<LockInfo> {
   Future<void> openStory(String id, {int? verse}) => _call('story', {'story': id, 'verse': ?verse});
   Future<void> savePosition(int verse) => _call('position', verse);
   Future<void> partRead(String slug, int part) => _call('part', '$slug/$part');
+  Future<void> saveMarks(List<String> marks) => _call('marks', marks);
+  Future<void> openReader(String id) => _channel.invokeMethod('openReader', id);
   Future<void> openBlocked() => _channel.invokeMethod('openBlocked');
   Future<void> goHome() => _channel.invokeMethod('goHome');
 

@@ -81,7 +81,7 @@ class HomePage extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _StoryCard(story: story, verse: verse, still: info.powerSave, onTap: onRead),
+                          _StoryCard(story: story, verse: verse, still: isStill(context, info), onTap: onRead),
                           Align(
                             alignment: Alignment.centerLeft,
                             child: TextButton(
@@ -90,6 +90,15 @@ class HomePage extends StatelessWidget {
                               child: const Text('Bibel aufschlagen'),
                             ),
                           ),
+                          for (final r in info.readers)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                                onPressed: () => lock.openReader(r.id),
+                                child: Text('In «${r.name}» lesen'),
+                              ),
+                            ),
                           const SizedBox(height: 8),
                           if (open && info.blockedApp != null) ...[
                             FilledButton(onPressed: lock.openBlocked, child: Text('${info.blockedApp} öffnen')),

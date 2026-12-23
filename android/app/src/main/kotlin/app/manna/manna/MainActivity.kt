@@ -51,6 +51,7 @@ class MainActivity : FlutterActivity() {
                             s.copy(
                                 enabled = call.argument<Boolean>("enabled") ?: s.enabled,
                                 blocked = call.argument<List<String>>("blocked")?.toSet() ?: s.blocked,
+                                readers = call.argument<List<String>>("readers")?.toSet() ?: s.readers,
                                 goalSec = call.argument<Int>("goalSec") ?: s.goalSec,
                                 freeMinutes = call.argument<Int>("freeMinutes") ?: s.freeMinutes,
                             )
@@ -67,7 +68,7 @@ class MainActivity : FlutterActivity() {
                         result.success(state())
                     }
                     "look" -> {
-                        LockStore.setLook(this, call.argument("wholeChapter"), call.argument("textSize"), call.argument("theme"))
+                        LockStore.setLook(this, call.argument("wholeChapter"), call.argument("textSize"), call.argument("theme"), call.argument("motion"))
                         result.success(state())
                     }
                     "story" -> {
@@ -77,6 +78,12 @@ class MainActivity : FlutterActivity() {
                     }
                     "position" -> { LockStore.setPosition(this, call.arguments as Int); result.success(state()) }
                     "part" -> { LockStore.setDone(this, call.arguments as String); result.success(state()) }
+                    "marks" -> { LockStore.setMarks(this, call.arguments<List<String>>()!!); result.success(state()) }
+                    "openReader" -> {
+                        val id = call.arguments as String
+                        if (id in LockStore.load(this).readers) packageManager.getLaunchIntentForPackage(id)?.let { startActivity(it) }
+                        result.success(null)
+                    }
                     "ask" -> { ask(call.arguments as String); result.success(null) }
                     "openBlocked" -> {
                         val open = blockedApp?.let { packageManager.getLaunchIntentForPackage(it) }
@@ -112,6 +119,7 @@ class MainActivity : FlutterActivity() {
         return mapOf(
             "enabled" to s.enabled,
             "blocked" to s.blocked.toList(),
+            "readers" to (s.readers - s.blocked).mapNotNull { id -> label(id)?.let { mapOf("id" to id, "name" to it) } },
             "goalSec" to s.goalSec,
             "freeMinutes" to s.freeMinutes,
             "readSec" to s.readSec,
@@ -123,6 +131,7 @@ class MainActivity : FlutterActivity() {
             "story" to LockStore.story(this),
             "position" to LockStore.position(this),
             "places" to LockStore.places(this),
+            "marks" to LockStore.marks(this),
             "done" to LockStore.done(this).toList(),
             "usage" to Permissions.usage(this),
             "overlay" to Permissions.overlay(this),

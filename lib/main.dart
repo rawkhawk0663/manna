@@ -139,20 +139,31 @@ class _ShellState extends State<Shell> {
     await _open(story, verse);
   }
 
+  /// Öffnet einen Vers aus Suche oder Lesezeichen. Schliessen führt dorthin zurück.
+  Future<void> _look(String id, {int? chapter, int? verse}) async {
+    final story = await Story.load(id);
+    var at = story.startOf(chapter ?? 1);
+    if (verse != null) {
+      final i = story.verses.lastIndexWhere((v) => v.chapter == chapter && int.parse(v.number.split('–').first) <= verse);
+      if (i >= 0) at = i;
+    }
+    await _open(story, at, stay: true);
+  }
+
   Future<void> _openNext(String id) async {
     final story = await Story.load(id);
     await _open(story, await resume(widget.lock.value, story));
   }
 
   /// Ohne [verse] geht es dort weiter, wo man aufgehört hat.
-  Future<void> _open(Story story, int? verse) async {
+  Future<void> _open(Story story, int? verse, {bool stay = false}) async {
     await widget.lock.openStory(story.id, verse: verse);
     if (!mounted) return;
     setState(() {
       _story = story;
       _tab = 0;
     });
-    Navigator.popUntil(context, (r) => r.isFirst);
+    if (!stay) Navigator.popUntil(context, (r) => r.isFirst);
     _read();
   }
 
@@ -168,7 +179,7 @@ class _ShellState extends State<Shell> {
     Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => LibraryPage(current: _story, verse: _story.verses[at], onOpen: _openBook),
+        builder: (_) => LibraryPage(lock: widget.lock, current: _story, verse: _story.verses[at], onOpen: _openBook, onLook: _look),
       ),
     );
   }

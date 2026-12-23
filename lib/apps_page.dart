@@ -3,31 +3,36 @@ import 'package:flutter/material.dart';
 import 'lock.dart';
 import 'theme.dart';
 
-/// Auswahl der gesperrten Apps. Gewählte stehen beim Öffnen zuoberst.
+/// Auswahl der gesperrten Apps oder ([readers]) der Bibel-Apps, die mitzählen. Gewählte stehen beim Öffnen zuoberst.
 class AppsPage extends StatefulWidget {
-  const AppsPage({super.key, required this.lock});
+  const AppsPage({super.key, required this.lock, this.readers = false});
   final Lock lock;
+  final bool readers;
 
   @override
   State<AppsPage> createState() => _AppsPageState();
 }
 
 class _AppsPageState extends State<AppsPage> {
-  late final Set<String> _chosen = {...widget.lock.value.blocked};
+  late final Set<String> _chosen = {
+    if (widget.readers) ...widget.lock.value.readers.map((r) => r.id) else ...widget.lock.value.blocked,
+  };
   late final Future<List<InstalledApp>> _apps = widget.lock.apps().then((list) {
     final first = {..._chosen};
+    // Eine App kann nicht zugleich gesperrt sein und als Lesen zählen.
+    if (widget.readers) list.removeWhere((a) => widget.lock.value.blocked.contains(a.id));
     return [...list.where((a) => first.contains(a.id)), ...list.where((a) => !first.contains(a.id))];
   });
   String _search = '';
 
   void _toggle(String id, bool on) {
     setState(() => on ? _chosen.add(id) : _chosen.remove(id));
-    widget.lock.save(blocked: _chosen);
+    widget.readers ? widget.lock.save(readers: _chosen) : widget.lock.save(blocked: _chosen);
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Gesperrte Apps')),
+        appBar: AppBar(title: Text(widget.readers ? 'Andere Bibel-Apps' : 'Gesperrte Apps')),
         body: FutureBuilder(
           future: _apps,
           builder: (context, snap) {
@@ -52,7 +57,10 @@ class _AppsPageState extends State<AppsPage> {
                       if (i == list.length) {
                         return Padding(
                           padding: const EdgeInsets.all(24),
-                          child: Text('Telefon, Nachrichten und Einstellungen fehlen hier. Sie bleiben immer frei.', style: sans(15, color: context.muted)),
+                          child: Text(
+                            widget.readers
+                                ? 'Wähle nur Bibel-Apps. Manna sieht dort nicht, was du liest, und zählt einfach die Zeit.'
+                                : 'Telefon, Nachrichten und Einstellungen fehlen hier. Sie bleiben immer frei.', style: sans(15, color: context.muted)),
                         );
                       }
                       final a = list[i];

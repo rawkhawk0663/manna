@@ -27,6 +27,8 @@ class LockService : Service() {
     private lateinit var thread: HandlerThread
     private lateinit var handler: Handler
     private val tracker = ForegroundTracker()
+    private val reader = ReaderClock()
+    private var shownLeft = 0
     private var seenUntil = 0L
     private var lastLaunch = 0L
     private var warnedFor = 0L
@@ -52,7 +54,7 @@ class LockService : Service() {
         super.onCreate()
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(RUNNING, "Sperre läuft", NotificationManager.IMPORTANCE_LOW))
-        nm.createNotificationChannel(NotificationChannel(WARNING, "Hinweis vor der Sperre", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(WARNING, "Hinweise", NotificationManager.IMPORTANCE_HIGH))
         thread = HandlerThread("sperre").apply { start() }
         handler = Handler(thread.looper)
         registerReceiver(screen, IntentFilter().apply {
@@ -79,7 +81,7 @@ class LockService : Service() {
 
     /** Prüft einmal und sagt, in wie vielen Millisekunden wieder. 0 = aufhören. */
     private fun tick(): Long {
-        val s = LockStore.load(this)
+        var s = LockStore.load(this)
         if (!s.enabled) { stopSelf(); return 0 }
 
         val ready = Permissions.ready(this)
@@ -91,7 +93,9 @@ class LockService : Service() {
 
         readEvents()
         val now = System.currentTimeMillis()
-        val hit = tracker.packages().firstOrNull { it in s.blocked }
+        val visible = tracker.packages()
+        val hit = visible.firstOrNull { it in s.blocked }
+        s = countReader(s, visible, now)
         val until = LockRules.openUntil(s, now)
 
         if (LockRules.isLocked(s, now)) {
@@ -104,6 +108,21 @@ class LockService : Service() {
             warn()
         }
         return 1000
+    }
+
+    /** Zählt die Zeit in anderen Bibel-Apps und zeigt sie in der Benachrichtigung. */
+    private fun countReader(state: LockState, visible: Set<String>, now: Long): LockState {
+        val reading = LockRules.isReading(state, visible, now)
+        val sec = reader.tick(reading, SystemClock.elapsedRealtime())
+        val s = if (sec == 0) state else LockStore.update(this) { s, t, zone -> LockRules.addReading(s, sec, t, zone) }
+        val left = if (reading && !LockRules.isFree(s, now)) (s.goalSec - s.readSec + 59) / 60 else 0
+        val nm = getSystemService(NotificationManager::class.java)
+        if (left != shownLeft) {
+            shownLeft = left
+            nm.notify(1, running(true))
+        }
+        if (reading && LockRules.isFree(s, now)) nm.notify(3, note("Fertig gelesen", "Deine Apps sind jetzt offen", 30_000))
+        return s
     }
 
     private fun readEvents() {
@@ -144,23 +163,28 @@ class LockService : Service() {
 
     private fun running(ready: Boolean): Notification = Notification.Builder(this, RUNNING)
         .setSmallIcon(R.drawable.ic_notify)
-        .setContentTitle(if (ready) "Sperre ist aktiv" else "Der Sperre fehlt eine Freigabe")
+        .setContentTitle(when {
+            !ready -> "Der Sperre fehlt eine Freigabe"
+            shownLeft > 0 -> "Lesezeit läuft: noch $shownLeft Min"
+            else -> "Sperre ist aktiv"
+        })
         .setContentText(if (ready) null else "Antippen, um sie wieder einzurichten")
         .setContentIntent(openManna())
         .setOngoing(true)
+        .setOnlyAlertOnce(true)
         .build()
 
-    private fun warn() = getSystemService(NotificationManager::class.java).notify(
-        2,
-        Notification.Builder(this, WARNING)
-            .setSmallIcon(R.drawable.ic_notify)
-            .setContentTitle("Noch 1 Minute frei")
-            .setContentText("Danach öffnet sich Manna zum Lesen")
-            .setContentIntent(openManna())
-            .setAutoCancel(true)
-            .setTimeoutAfter(LockRules.WARN_MS)
-            .build()
-    )
+    private fun warn() = getSystemService(NotificationManager::class.java)
+        .notify(2, note("Noch 1 Minute frei", "Danach öffnet sich Manna zum Lesen", LockRules.WARN_MS))
+
+    private fun note(title: String, text: String, ms: Long): Notification = Notification.Builder(this, WARNING)
+        .setSmallIcon(R.drawable.ic_notify)
+        .setContentTitle(title)
+        .setContentText(text)
+        .setContentIntent(openManna())
+        .setAutoCancel(true)
+        .setTimeoutAfter(ms)
+        .build()
 
     companion object {
         private const val TAG = "Manna"

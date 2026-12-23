@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'bible.dart';
 import 'lock.dart';
 import 'look_sheet.dart';
+import 'marks.dart';
 import 'scenes.dart';
 import 'story.dart';
 import 'theme.dart';
@@ -55,7 +56,7 @@ class _ReadingPageState extends State<ReadingPage> {
 
   void _reached(int verse) {
     if (verse == _at) return;
-    _at = verse;
+    setState(() => _at = verse);
     widget.lock.savePosition(verse);
   }
 
@@ -92,6 +93,8 @@ class _ReadingPageState extends State<ReadingPage> {
                             story: widget.story,
                             start: _at,
                             size: info.textSize,
+                            isMarked: info.isMarked,
+                            onVerse: _verseMenu,
                             next: widget.next,
                             onNext: widget.onNext,
                             onReached: _reached,
@@ -103,7 +106,7 @@ class _ReadingPageState extends State<ReadingPage> {
                             story: widget.story,
                             start: _at,
                             size: info.textSize,
-                            still: info.powerSave,
+                            still: isStill(context, info),
                             next: widget.next,
                             onNext: widget.onNext,
                             onReached: _reached,
@@ -122,6 +125,12 @@ class _ReadingPageState extends State<ReadingPage> {
                       onPressed: () => Navigator.pop(context),
                     ),
                   ),
+                  if (!info.wholeChapter)
+                    Positioned(
+                      right: 100,
+                      top: top,
+                      child: _markButton(info, widget.story.verses[_at], color),
+                    ),
                   Positioned(
                     right: 52,
                     top: top,
@@ -136,6 +145,42 @@ class _ReadingPageState extends State<ReadingPage> {
             ),
           );
         },
+      );
+
+  Widget _markButton(LockInfo info, Verse v, Color color) {
+    final on = info.isMarked(v);
+    return IconButton(
+      icon: Icon(on ? Icons.bookmark : Icons.bookmark_border, color: color),
+      tooltip: on ? 'Lesezeichen entfernen' : 'Lesezeichen setzen',
+      onPressed: () => widget.lock.toggleMark(widget.story, v),
+    );
+  }
+
+  /// Im ganzen Kapitel: Vers angetippt.
+  void _verseMenu(Verse v) => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (sheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(widget.story.reference(v), style: serif(22, color: context.ink)),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  icon: const Icon(Icons.bookmark),
+                  label: Text(widget.lock.value.isMarked(v) ? 'Lesezeichen entfernen' : 'Lesezeichen setzen'),
+                  onPressed: () {
+                    widget.lock.toggleMark(widget.story, v);
+                    Navigator.pop(sheet);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
       );
 
   Widget _done(LockInfo info) => FilledButton(
@@ -295,6 +340,8 @@ class ChapterView extends StatefulWidget {
     required this.story,
     required this.start,
     required this.size,
+    required this.isMarked,
+    required this.onVerse,
     required this.next,
     required this.onNext,
     required this.onReached,
@@ -305,6 +352,8 @@ class ChapterView extends StatefulWidget {
   final Story story;
   final int start;
   final int size;
+  final bool Function(Verse) isMarked;
+  final ValueChanged<Verse> onVerse;
   final String? next;
   final VoidCallback? onNext;
   final ValueChanged<int> onReached;
@@ -425,15 +474,24 @@ class _ChapterViewState extends State<ChapterView> {
                             padding: EdgeInsets.only(top: i == 0 ? 0 : 20, bottom: 8),
                             child: Text(story.parts[v.part], style: sans(size * .9, strong: true, color: context.muted)),
                           ),
-                        Text.rich(
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => widget.onVerse(v),
+                          child: Text.rich(
                           key: _keys[i],
                           TextSpan(
                             children: [
+                              if (widget.isMarked(v))
+                                WidgetSpan(
+                                  alignment: PlaceholderAlignment.middle,
+                                  child: Icon(Icons.bookmark, size: size, color: MannaColors.ribbon, semanticLabel: 'Lesezeichen'),
+                                ),
                               TextSpan(text: '${v.number}  ', style: sans(size * .68, strong: true, color: context.muted)),
                               TextSpan(text: v.text),
                             ],
                           ),
                           style: serif(size, color: context.ink, height: 1.55),
+                          ),
                         ),
                         SizedBox(height: size * .3),
                       ],

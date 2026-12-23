@@ -101,13 +101,10 @@ class _StoryTile extends StatelessWidget {
                       Expanded(child: Text(def.title, style: sans(18, strong: true, color: context.ink))),
                       const SizedBox(width: 12),
                       Text(
-                        read == def.parts.length
-                            ? 'gelesen'
-                            : read > 0
-                                ? '$read von ${def.parts.length} gelesen'
-                                : '${def.minutes} Min',
+                        read > 0 && read < def.parts.length ? '$read von ${def.parts.length} gelesen' : '${def.minutes} Min',
                         style: sans(15, color: context.muted),
                       ),
+                      if (read == def.parts.length) ...[const SizedBox(width: 10), const ReadCheck(true)],
                     ],
                   ),
                 ),
@@ -177,7 +174,7 @@ class _StoryPageState extends State<StoryPage> {
                         color: Color(scenes[def.slug]!.sky),
                         child: Padding(
                           padding: EdgeInsets.only(top: top),
-                          child: SizedBox(height: 170, child: SceneView(scenes[def.slug]!, still: info.powerSave)),
+                          child: SizedBox(height: 170, child: SceneView(scenes[def.slug]!, still: isStill(context, info))),
                         ),
                       ),
                       Expanded(
@@ -209,10 +206,12 @@ class _StoryPageState extends State<StoryPage> {
                             for (final (i, (title, _)) in def.parts.indexed) ...[
                               ListTile(
                                 contentPadding: EdgeInsets.zero,
+                                horizontalTitleGap: 12,
+                                leading: ReadCheck(done[i]),
                                 minTileHeight: 56,
                                 title: Text(title, style: sans(18, strong: i == here && !done[i], color: context.ink)),
                                 trailing: Text(
-                                  done[i] ? 'gelesen' : '${story?.minutes(i) ?? ''} Min',
+                                  story == null ? '' : '${story.minutes(i)} Min',
                                   style: sans(15, color: context.muted),
                                 ),
                                 onTap: story == null

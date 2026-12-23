@@ -72,4 +72,23 @@ class LockRulesTest {
         t.gone("a", "z")
         assertEquals(setOf("b"), t.packages())
     }
+
+    @Test fun andereBibelAppZaehltNurWennGesperrtUndErlaubt() {
+        val s = on.copy(readers = setOf("bibel", "insta"), blocked = setOf("insta"))
+        assertTrue(LockRules.isReading(s, setOf("bibel"), at(5, 7)))
+        assertFalse(LockRules.isReading(s, setOf("andere"), at(5, 7)))
+        assertFalse("Gesperrte App zählt nie", LockRules.isReading(s, setOf("insta"), at(5, 7)))
+        assertFalse(LockRules.isReading(s.copy(freeUntil = at(6, 4)), setOf("bibel"), at(5, 7)))
+    }
+
+    @Test fun uhrZaehltGanzeSekundenOhneLuecken() {
+        val c = ReaderClock()
+        assertEquals(0, c.tick(true, 10_000))
+        var sum = 0
+        for (i in 1..20) sum += c.tick(true, 10_000 + i * 550L)
+        assertEquals(11, sum)
+        assertEquals("Bildschirm war lange aus", 2, c.tick(true, 900_000))
+        assertEquals(0, c.tick(false, 901_000))
+        assertEquals("Zurück in der App beginnt neu", 0, c.tick(true, 950_000))
+    }
 }

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'bible.dart';
+import 'lock.dart';
 import 'story.dart';
 
 /// Wie sich ein Teil bewegt. Alles sehr langsam und klein.
@@ -185,7 +186,7 @@ const scenes = <String, Scene>{
     Shape(0xFFF0C48A, 'M-94 2v-66h8v-8h9v8h8v-8h9v8h6v66zM54 2v-66h6v-8h9v8h8v-8h9v8h8v66z'),
     Shape(0xFF5B2F1C, 'M-16 2v-22q16 -20 32 0v22zM-78 -46h8v12h-8zM70 -46h8v12h-8z'),
     Shape(0xFFE0245F, 'M75 -34q3 14 -1 30h-3q3 -16 1 -30z', Move.sway),
-  ], sun: (.2, .3, 17), x: .56),
+  ], cloud: 0xFF8E5236, sun: (.2, .3, 17), x: .56),
   'gideon': Scene(0xFF1F2A55, 0xFF35427C, 0xFF121A3A, Land.hills, [
     Shape(0xFFB5673F, 'M-68 6q-12 -20 4 -28h16q16 8 4 28zM-10 0q-12 -20 4 -28h16q16 8 4 28zM46 8q-12 -20 4 -28h16q16 8 4 28z'),
     Shape(0xFFFF9A3D, 'M-60 -22$_flame M-2 -28$_flame M54 -20$_flame', Move.glow),
@@ -197,7 +198,7 @@ const scenes = <String, Scene>{
     Shape(0xFFC79A7C, 'M-28 -8v-62h8v62z'),
     Shape(0xFFF3DDC4, 'M-58 -78l116 -6v-12l-116 6z', Move.sway),
     Shape(0xFF86385A, 'M-34 -70l5 18l-6 10l7 20l-4 -20l6 -10l-5 -18z'),
-  ], x: .56),
+  ], cloud: 0xFF7A3F60, x: .56),
   'rut': Scene(0xFF7D4A1C, 0xFFC98A2E, 0xFFE8B445, Land.hills, [
     Shape(0xFFF6D67A, 'M-52 8q6 -20 -10 -46q10 4 13 14q0 -14 6 -22q4 10 4 22q4 -10 13 -14q-16 26 -10 46z', Move.sway),
     Shape(0xFFF6D67A, 'M36 6q6 -20 -10 -46q10 4 13 14q0 -14 6 -22q4 10 4 22q4 -10 13 -14q-16 26 -10 46z', Move.sway),
@@ -404,7 +405,7 @@ const scenes = <String, Scene>{
     Shape(0xFFF3E3C0, 'M-34 0v-46h68v46z'),
     Shape(0xFFC9A87A, 'M-42 2v-50h9v50zM33 2v-50h9v50z'),
     Shape(0xFF8E7A5C, 'M-26 -38h44v3h-44zM-26 -30h50v3h-50zM-26 -22h40v3h-40zM-26 -14h48v3h-48z'),
-  ], stars: true),
+  ], stars: true, cloud: 0xFF55497A),
   'briefe': Scene(0xFF1F4F78, 0xFF3A78A6, 0xFF12314E, Land.hills, [
     Shape(0xFFF6EBD4, 'M-38 -34l60 -14l10 42l-60 14z'),
     Shape(0xFFD9C8A4, 'M-38 -34l36 22l24 -36z'),
@@ -427,6 +428,13 @@ Scene sceneOf(Story story) {
   };
   return scenes[key]!;
 }
+
+/// Steht die Landschaft gerade still?
+bool isStill(BuildContext context, LockInfo info) => switch (info.motion) {
+      1 => false,
+      2 => true,
+      _ => info.powerSave || MediaQuery.disableAnimationsOf(context),
+    };
 
 /// Zeichnet eine Landschaft. Bewusst nur wenige Bilder pro Sekunde, das schont den Akku.
 class SceneView extends StatefulWidget {
@@ -455,7 +463,7 @@ class _SceneViewState extends State<SceneView> {
   }
 
   void _update() {
-    final move = !widget.still && !MediaQuery.disableAnimationsOf(context) && TickerMode.valuesOf(context).enabled;
+    final move = !widget.still && TickerMode.valuesOf(context).enabled;
     if (!move) {
       _timer?.cancel();
       _timer = null;
@@ -498,16 +506,21 @@ class ScenePainter extends CustomPainter {
     canvas.drawRect(Offset.zero & size, fill(scene.sky));
     if (scene.stars) {
       for (final (i, (x, y, r)) in _stars.indexed) {
-        canvas.drawCircle(Offset(x * w, y * h), r, fill(0xFFFFFFFF, .72 + .28 * _wave(11 + i * .9, i * 1.7)));
+        canvas.drawCircle(Offset(x * w, y * h), r, fill(0xFFFFFFFF, .62 + .38 * _wave(5 + i * .6, i * 1.7)));
       }
     }
     if (scene.sun case (final x, final y, final r)) {
       canvas.drawCircle(Offset(x * w, y * h), r * k, fill(scene.sunColor));
     }
-    if (scene.cloud case final c?) {
-      for (final (x, y, s, t) in const [(.16, .22, 1.0, 90.0), (.8, .14, .8, 120.0)]) {
+    // Wolken ziehen durch das ganze Bild und kommen auf der anderen Seite wieder.
+    // Es gibt sie fast immer, nachts ganz zart; nicht in Innenräumen und auf dem Meer.
+    final sky = Color(scene.sky);
+    final soft = scene.land != Land.plain && scene.land != Land.sea ? Color.lerp(sky, Colors.white, scene.stars ? .08 : .13)!.toARGB32() : null;
+    if (scene.cloud ?? soft case final c?) {
+      final way = w + 100 * k;
+      for (final (x, y, s, speed) in const [(.16, .22, 1.0, 5.0), (.8, .14, .8, 3.5)]) {
         canvas.save();
-        canvas.translate(x * w + 14 * k * _wave(t), y * h);
+        canvas.translate((x * w + 50 * k + time.value * speed * k) % way - 50 * k, y * h);
         canvas.scale(k * s);
         canvas.drawPath(_cloud, fill(c));
         canvas.restore();
@@ -516,9 +529,9 @@ class ScenePainter extends CustomPainter {
     _motif(canvas, scene.behind, w, h, k, fill);
     switch (scene.land) {
       case Land.sea:
-        _sea(canvas, w, h, .6, .05, 1.0, 48, fill(scene.far));
+        _sea(canvas, w, h, .6, .05, 1.0, 20, fill(scene.far));
         _motif(canvas, scene.motif, w, h, k, fill);
-        _sea(canvas, w, h, .86, .055, .8, -40, fill(scene.near));
+        _sea(canvas, w, h, .86, .055, .8, -15, fill(scene.near));
       case Land.dunes || Land.hills:
         final flat = scene.land == Land.hills;
         _dune(canvas, w, h, flat ? .66 : .68, flat ? .1 : .15, flat ? .6 : .56, fill(scene.far));
@@ -593,14 +606,14 @@ class ScenePainter extends CustomPainter {
         case Move.none:
           break;
         case Move.glow:
-          alpha = .84 + .12 * _wave(13, s.color % 7);
+          alpha = .8 + .2 * _wave(5, s.color % 7);
         case Move.sway:
-          canvas.rotate(.012 * _wave(12));
+          canvas.rotate(.025 * _wave(8));
         case Move.bob:
-          canvas.translate(0, 1.6 * _wave(9));
-          canvas.rotate(.03 * _wave(11));
+          canvas.translate(0, 3 * _wave(7));
+          canvas.rotate(.045 * _wave(9));
         case Move.drift:
-          canvas.translate(9 * _wave(60), 0);
+          canvas.translate(26 * _wave(24), 4 * _wave(7));
       }
       final paint = fill(s.color, alpha);
       if (_beam(s)) paint.shader = _light(s.color, alpha);

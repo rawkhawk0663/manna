@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'lock.dart';
+import 'scenes.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -30,6 +31,17 @@ Future<void> showLookSheet(BuildContext context, Lock lock) => showModalBottomSh
                   for (final (i, name) in const ['Wie das Handy', 'Hell', 'Dunkel'].indexed)
                     Choice(label: name, on: info.theme == i, onTap: () => lock.look(theme: i)),
                 ]),
+                _row(context, 'Bewegte Landschaften', [
+                  for (final (i, name) in const ['Wie das Handy', 'Immer', 'Nie'].indexed)
+                    Choice(label: name, on: info.motion == i, onTap: () => lock.look(motion: i)),
+                ]),
+                if (info.motion == 0 && isStill(context, info))
+                  Text(
+                    info.powerSave
+                        ? 'Gerade stehen sie still, weil dein Handy Strom spart.'
+                        : 'Gerade stehen sie still, weil dein Handy Animationen reduziert.',
+                    style: sans(15, color: context.muted),
+                  ),
               ],
             ),
           ),
