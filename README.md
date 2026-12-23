@@ -5,11 +5,12 @@
 Zuerst lesen, dann scrollen. Manna sperrt auf dem Android-Handy die Apps, die du auswählst, bis du in der Bibel gelesen hast. Ohne Abo, Konto und Werbung.
 
 - **Sperre:** Apps, Lesezeit und freie Zeit bestimmst du selbst. Am Anfang gilt: 5 Minuten lesen, dann ist der ganze Tag frei (bis 4 Uhr früh).
-- **Lesen:** ein Vers pro Bildschirm, nach oben wischen. Das rote Lesebändchen wächst mit. Ist es unten, sind die Apps offen.
+- **Lesen:** ein Vers pro Bildschirm zum Wischen oder ein ganzes Kapitel, vier Schriftgrössen, hell oder dunkel. Das rote Lesebändchen wächst mit. Ist es unten, sind die Apps offen.
+- **Texte:** ganze Bibel in Schlachter 1951 und Luther 1912, Neues Testament in der Volxbibel, dazu die Josefsgeschichte. Alles ohne Internet.
 - **Notausgang:** einmal pro Tag 5 Minuten.
 - **Privat:** Alles bleibt auf dem Handy. Die App hat keinen Zugriff aufs Internet.
 
-Dies ist eine frühe Testversion mit einer Geschichte (Josef, 1. Mose 37 und 39–45). Was noch kommt, steht im [Bauplan](BAUPLAN.md).
+Was noch kommt, steht im [Bauplan](BAUPLAN.md).
 
 ## Installieren
 
@@ -20,5 +21,8 @@ Manna braucht Android 8 oder neuer und führt beim ersten Start durch die nötig
 ## Rechte
 
 - Programm: [GPL-3.0](LICENSE)
-- Bibeltext: Die Schlachter-Bibel 1951, © 1951 Genfer Bibelgesellschaft, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de), bezogen über [eBible.org](https://ebible.org/deu1951/copyright.htm), Wortlaut unverändert
+- Die Bibeltexte gehören nicht zum Programm und haben eigene Lizenzen:
+  - Die Schlachter-Bibel 1951, © 1951 Genfer Bibelgesellschaft, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de), bezogen über [eBible.org](https://ebible.org/deu1951/copyright.htm). Vermerke zur Verszählung sind weggelassen, fehlende Wörter in Hesekiel 20,45–21,32 und Matthäus 21,44 ergänzt.
+  - Lutherbibel 1912, gemeinfrei, bezogen über [eBible.org](https://ebible.org/deu1912/copyright.htm)
+  - Volxbibel 3.0, Neues Testament, von Martin Dreyer und den Mitwirkenden des Volxbibel-Wikis, [CC BY-NC-SA 2.0 DE](https://creativecommons.org/licenses/by-nc-sa/2.0/de/), bezogen über [volxbibel/data](https://github.com/volxbibel/data) ([Mitwirkende](assets/bibel/volx/LIZENZ.txt)). Fussnoten und zweite Fassungen einzelner Verse sind weggelassen. **Nur nicht-kommerziell:** Wer Manna verkaufen will, muss diesen Text entfernen.
 - Schriften: Literata und Hanken Grotesk, SIL Open Font License 1.1

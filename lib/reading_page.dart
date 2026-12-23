@@ -4,36 +4,37 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'lock.dart';
+import 'look_sheet.dart';
 import 'story.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Ein Vers pro Bildschirm, nach oben wischen für den nächsten.
+/// Lesen: ein Vers pro Bildschirm oder ein ganzes Kapitel. Misst die Lesezeit.
 class ReadingPage extends StatefulWidget {
-  const ReadingPage({super.key, required this.lock, required this.story});
+  const ReadingPage({super.key, required this.lock, required this.story, this.next, this.onNext});
   final Lock lock;
   final Story story;
+
+  /// Das Buch danach, falls es eines gibt.
+  final String? next;
+  final VoidCallback? onNext;
 
   @override
   State<ReadingPage> createState() => _ReadingPageState();
 }
 
 class _ReadingPageState extends State<ReadingPage> {
-  late final PageController _pages;
+  late int _at = widget.lock.value.position.clamp(0, widget.story.verses.length - 1);
   late final AppLifecycleListener _life;
   late final Timer _timer;
   final _clock = ReadingClock();
   final _waiting = ValueNotifier(false);
   bool _visible = true;
 
-  List<Verse> get _verses => widget.story.verses;
-
   @override
   void initState() {
     super.initState();
-    final start = widget.lock.value.position.clamp(0, _verses.length - 1);
-    _pages = PageController(initialPage: start);
-    _clock.show(_verses[start].text);
+    _clock.show(widget.story.verses[_at].text);
     _life = AppLifecycleListener(onStateChange: (s) => _visible = s == AppLifecycleState.resumed);
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _second());
   }
@@ -44,114 +45,92 @@ class _ReadingPageState extends State<ReadingPage> {
     _waiting.value = _clock.waiting;
   }
 
-  void _turned(int page) {
-    if (page < _verses.length) {
-      _clock.show(_verses[page].text);
-      widget.lock.savePosition(page);
-    } else {
-      _clock.show('');
-    }
+  /// Neuer Text ist zu sehen, die Uhr läuft weiter.
+  void _shown(int words) {
+    _clock.showWords(words);
     _waiting.value = false;
+  }
+
+  void _reached(int verse) {
+    if (verse == _at) return;
+    _at = verse;
+    widget.lock.savePosition(verse);
   }
 
   @override
   void dispose() {
     _timer.cancel();
     _life.dispose();
-    _pages.dispose();
     _waiting.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
-        child: Scaffold(
-          backgroundColor: MannaColors.night,
-          body: ValueListenableBuilder(
-            valueListenable: widget.lock,
-            builder: (context, info, _) => LayoutBuilder(
-              builder: (context, box) {
-                final scene = (box.maxHeight * .24).clamp(120.0, 220.0);
-                return Stack(
-                  children: [
-                    Positioned(left: 0, right: 0, bottom: 0, height: scene, child: NightScene(still: info.powerSave)),
-                    Positioned.fill(
-                      bottom: scene,
-                      child: PageView.builder(
-                        controller: _pages,
-                        scrollDirection: Axis.vertical,
-                        itemCount: _verses.length + 1,
-                        onPageChanged: _turned,
-                        itemBuilder: (context, i) => i < _verses.length ? _verse(_verses[i]) : _end(),
-                      ),
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: widget.lock,
+        builder: (context, info, _) {
+          final color = info.wholeChapter ? context.ink : Colors.white;
+          final light = !info.wholeChapter || Theme.of(context).brightness == Brightness.dark;
+          final top = MediaQuery.viewPaddingOf(context).top + 4;
+          final footer = info.free && info.enabled ? _done(info) : _hint();
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: light ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+            child: Scaffold(
+              backgroundColor: info.wholeChapter ? null : MannaColors.night,
+              body: Stack(
+                children: [
+                  Positioned.fill(
+                    child: info.wholeChapter
+                        ? ChapterView(
+                            story: widget.story,
+                            start: _at,
+                            size: info.textSize,
+                            next: widget.next,
+                            onNext: widget.onNext,
+                            onReached: _reached,
+                            onShown: _shown,
+                            footer: footer,
+                          )
+                        : VerseView(
+                            story: widget.story,
+                            start: _at,
+                            size: info.textSize,
+                            still: info.powerSave,
+                            next: widget.next,
+                            onNext: widget.onNext,
+                            onReached: _reached,
+                            onShown: _shown,
+                            footer: footer,
+                          ),
+                  ),
+                  Ribbon(progress: info.progress),
+                  Positioned(
+                    left: 4,
+                    top: top,
+                    child: IconButton(
+                      icon: Icon(Icons.close, color: color),
+                      tooltip: 'Schliessen',
+                      onPressed: () => Navigator.pop(context),
                     ),
-                    Ribbon(progress: info.progress),
-                    Positioned(
-                      left: 4,
-                      top: MediaQuery.viewPaddingOf(context).top + 4,
-                      child: IconButton(
-                        icon: const Icon(Icons.close, color: Colors.white),
-                        tooltip: 'Schliessen',
-                        onPressed: () => Navigator.pop(context),
-                      ),
+                  ),
+                  Positioned(
+                    right: 52,
+                    top: top,
+                    child: IconButton(
+                      icon: Icon(Icons.text_fields, color: color),
+                      tooltip: 'Darstellung',
+                      onPressed: () => showLookSheet(context, widget.lock),
                     ),
-                    Positioned(
-                      left: 24,
-                      right: 60,
-                      bottom: MediaQuery.viewPaddingOf(context).bottom + 20,
-                      child: info.free && info.enabled ? _done(info) : _hint(info),
-                    ),
-                  ],
-                );
-              },
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
-      );
-
-  Widget _verse(Verse v) => SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 56, 64, 16),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (v.first) ...[
-                Text(
-                  'Teil ${v.part + 1}: ${widget.story.parts[v.part]}',
-                  style: sans(16, color: const Color(0xFFD9DAF2)),
-                ),
-                const SizedBox(height: 16),
-              ],
-              Flexible(child: FittedVerse(v.text)),
-              const SizedBox(height: 16),
-              Text(widget.story.reference(v), style: sans(15, color: const Color(0xFFD9DAF2))),
-            ],
-          ),
-        ),
-      );
-
-  Widget _end() => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 56, 64, 16),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Du hast ${widget.story.title} ganz gelesen', style: serif(28, color: Colors.white)),
-            const SizedBox(height: 20),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: MannaColors.ink),
-              onPressed: () => _pages.jumpToPage(0),
-              child: const Text('Von vorne lesen'),
-            ),
-          ],
-        ),
+          );
+        },
       );
 
   Widget _done(LockInfo info) => FilledButton(
-        style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: MannaColors.ink),
+        style: info.wholeChapter ? null : onNight,
         onPressed: () {
           final app = info.blockedApp;
           Navigator.pop(context);
@@ -160,7 +139,7 @@ class _ReadingPageState extends State<ReadingPage> {
         child: Text(info.blockedApp == null ? 'Fertig für jetzt' : '${info.blockedApp} öffnen'),
       );
 
-  Widget _hint(LockInfo info) => ValueListenableBuilder(
+  Widget _hint() => ValueListenableBuilder(
         valueListenable: _waiting,
         builder: (context, waiting, _) => waiting
             ? DecoratedBox(
@@ -174,10 +153,293 @@ class _ReadingPageState extends State<ReadingPage> {
       );
 }
 
-/// Schreibt den Vers so gross, wie er in den Platz passt.
+/// Weisser Knopf auf dem Nachthimmel.
+final onNight = FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: MannaColors.ink);
+
+/// Ein Vers pro Bildschirm, nach oben wischen für den nächsten.
+class VerseView extends StatefulWidget {
+  const VerseView({
+    super.key,
+    required this.story,
+    required this.start,
+    required this.size,
+    required this.still,
+    required this.next,
+    required this.onNext,
+    required this.onReached,
+    required this.onShown,
+    required this.footer,
+  });
+  final Story story;
+  final int start;
+  final int size;
+  final bool still;
+  final String? next;
+  final VoidCallback? onNext;
+  final ValueChanged<int> onReached;
+  final ValueChanged<int> onShown;
+  final Widget footer;
+
+  @override
+  State<VerseView> createState() => _VerseViewState();
+}
+
+class _VerseViewState extends State<VerseView> {
+  late final _pages = PageController(initialPage: widget.start);
+
+  List<Verse> get _verses => widget.story.verses;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _turned(int page) {
+    if (page < _verses.length) widget.onReached(page);
+    widget.onShown(page < _verses.length ? words(_verses[page].text) : 0);
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) {
+          final scene = (box.maxHeight * .24).clamp(120.0, 220.0);
+          return Stack(
+            children: [
+              Positioned(left: 0, right: 0, bottom: 0, height: scene, child: NightScene(still: widget.still)),
+              Positioned.fill(
+                bottom: scene,
+                child: PageView.builder(
+                  controller: _pages,
+                  scrollDirection: Axis.vertical,
+                  itemCount: _verses.length + 1,
+                  onPageChanged: _turned,
+                  itemBuilder: (context, i) => i < _verses.length ? _verse(_verses[i]) : _end(),
+                ),
+              ),
+              Positioned(left: 24, right: 60, bottom: MediaQuery.viewPaddingOf(context).bottom + 20, child: widget.footer),
+            ],
+          );
+        },
+      );
+
+  Widget _verse(Verse v) {
+    const soft = Color(0xFFD9DAF2);
+    final heading = v.first ? widget.story.heading(v) : '';
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 56, 64, 16),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (heading.isNotEmpty) ...[
+              Text(heading, style: sans(16, color: soft)),
+              const SizedBox(height: 16),
+            ],
+            Flexible(child: FittedVerse(v.text, largest: const [25.0, 30.0, 36.0, 43.0][widget.size])),
+            const SizedBox(height: 16),
+            Text(widget.story.reference(v), style: sans(15, color: soft)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _end() => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 56, 64, 16),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Du hast ${widget.story.title} ganz gelesen', style: serif(28, color: Colors.white)),
+            const SizedBox(height: 20),
+            if (widget.next != null) ...[
+              FilledButton(style: onNight, onPressed: widget.onNext, child: Text('Weiter mit ${widget.next}')),
+              const SizedBox(height: 8),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                onPressed: () => _pages.jumpToPage(0),
+                child: const Text('Von vorne lesen'),
+              ),
+            ] else
+              FilledButton(style: onNight, onPressed: () => _pages.jumpToPage(0), child: const Text('Von vorne lesen')),
+          ],
+        ),
+      );
+}
+
+/// Ein ganzes Kapitel (bei Geschichten ein Teil) am Stück.
+class ChapterView extends StatefulWidget {
+  const ChapterView({
+    super.key,
+    required this.story,
+    required this.start,
+    required this.size,
+    required this.next,
+    required this.onNext,
+    required this.onReached,
+    required this.onShown,
+    required this.footer,
+  });
+  final Story story;
+  final int start;
+  final int size;
+  final String? next;
+  final VoidCallback? onNext;
+  final ValueChanged<int> onReached;
+  final ValueChanged<int> onShown;
+  final Widget footer;
+
+  @override
+  State<ChapterView> createState() => _ChapterViewState();
+}
+
+class _ChapterViewState extends State<ChapterView> {
+  final _scroll = ScrollController();
+  final _box = GlobalKey();
+  late int _first;
+  late List<Verse> _chapter;
+  late List<GlobalKey> _keys;
+  late int _words;
+  double _countedAt = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load(widget.start);
+  }
+
+  void _load(int verse) {
+    final all = widget.story.verses;
+    final group = widget.story.group(all[verse]);
+    _first = all.indexWhere((v) => widget.story.group(v) == group);
+    _chapter = all.skip(_first).takeWhile((v) => widget.story.group(v) == group).toList();
+    _keys = [for (final _ in _chapter) GlobalKey()];
+    _words = _chapter.fold(0, (n, v) => n + words(v.text));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final at = _keys[verse - _first].currentContext;
+      if (verse > _first && at != null) {
+        Scrollable.ensureVisible(at);
+      } else {
+        _scroll.jumpTo(0);
+      }
+      _count();
+    });
+  }
+
+  void _open(int verse) {
+    setState(() => _load(verse));
+    widget.onReached(verse);
+  }
+
+  /// Die Uhr bekommt so viel Zeit, wie Text auf dem Bildschirm steht.
+  void _count() {
+    final p = _scroll.position;
+    _countedAt = p.pixels;
+    final share = p.viewportDimension / (p.maxScrollExtent + p.viewportDimension);
+    widget.onShown((_words * share).ceil());
+  }
+
+  bool _scrolled(ScrollNotification n) {
+    if (n is ScrollUpdateNotification && (_scroll.offset - _countedAt).abs() > 120) _count();
+    if (n is ScrollEndNotification) _savePlace();
+    return false;
+  }
+
+  /// Merkt sich den obersten Vers, der noch ganz zu sehen ist.
+  void _savePlace() {
+    final view = _box.currentContext?.findRenderObject() as RenderBox?;
+    if (view == null) return;
+    for (final (i, k) in _keys.indexed) {
+      final r = k.currentContext?.findRenderObject() as RenderBox?;
+      if (r != null && r.localToGlobal(Offset.zero, ancestor: view).dy >= -4) return widget.onReached(_first + i);
+    }
+    widget.onReached(_first + _keys.length - 1);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final story = widget.story;
+    final size = const [17.0, 20.0, 24.0, 29.0][widget.size];
+    final after = _first + _chapter.length;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 56),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: NotificationListener<ScrollNotification>(
+                key: _box,
+                onNotification: _scrolled,
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(24, 8, 60, 32),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(story.groupTitle(_chapter.first), style: serif(30, color: context.ink)),
+                      const SizedBox(height: 16),
+                      for (final (i, v) in _chapter.indexed) ...[
+                        if (story.chapters && v.first && story.parts[v.part].isNotEmpty)
+                          Padding(
+                            padding: EdgeInsets.only(top: i == 0 ? 0 : 20, bottom: 8),
+                            child: Text(story.parts[v.part], style: sans(size * .9, strong: true, color: context.muted)),
+                          ),
+                        Text.rich(
+                          key: _keys[i],
+                          TextSpan(
+                            children: [
+                              TextSpan(text: '${v.number}  ', style: sans(size * .68, strong: true, color: context.muted)),
+                              TextSpan(text: v.text),
+                            ],
+                          ),
+                          style: serif(size, color: context.ink, height: 1.55),
+                        ),
+                        SizedBox(height: size * .3),
+                      ],
+                      const SizedBox(height: 24),
+                      if (after < story.verses.length)
+                        FilledButton(onPressed: () => _open(after), child: Text('Weiter: ${story.groupTitle(story.verses[after])}'))
+                      else if (widget.next != null)
+                        FilledButton(onPressed: widget.onNext, child: Text('Weiter mit ${widget.next}'))
+                      else
+                        Text('Du hast ${story.title} ganz gelesen', style: serif(22, color: context.ink)),
+                      if (_first > 0)
+                        TextButton(
+                          onPressed: () {
+                            final before = story.group(story.verses[_first - 1]);
+                            _open(story.verses.indexWhere((v) => story.group(v) == before));
+                          },
+                          child: Text('Zurück: ${story.groupTitle(story.verses[_first - 1])}'),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(padding: const EdgeInsets.fromLTRB(24, 8, 60, 12), child: widget.footer),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Schreibt den Vers so gross, wie er in den Platz passt, höchstens [largest].
 class FittedVerse extends StatelessWidget {
-  const FittedVerse(this.text, {super.key});
+  const FittedVerse(this.text, {super.key, required this.largest});
   final String text;
+  final double largest;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -185,7 +447,7 @@ class FittedVerse extends StatelessWidget {
           final scaler = MediaQuery.textScalerOf(context);
           // Genau so messen, wie Text unten zeichnet (samt geerbtem Stil).
           final base = DefaultTextStyle.of(context).style;
-          var size = 30.0;
+          var size = largest;
           while (scaler.scale(size) > 13) {
             final p = TextPainter(
               text: TextSpan(text: text, style: base.merge(serif(size, height: 1.42))),

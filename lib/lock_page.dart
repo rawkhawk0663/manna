@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'apps_page.dart';
 import 'lock.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 const version = String.fromEnvironment('MANNA_VERSION', defaultValue: 'Entwicklung');
 
@@ -35,18 +36,18 @@ class LockPage extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
         children: [
-          Text('Sperre', style: serif(34, color: MannaColors.ink)),
+          Text('Sperre', style: serif(34, color: context.ink)),
           const SizedBox(height: 16),
           if (!info.ready || !info.battery || !info.notify) _Setup(lock: lock, info: info),
           if (fixed)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text('Gerade ist gesperrt. Ändern kannst du hier, sobald du gelesen hast.', style: sans(16, color: MannaColors.muted)),
+              child: Text('Gerade ist gesperrt. Ändern kannst du hier, sobald du gelesen hast.', style: sans(16, color: context.muted)),
             ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text('Sperre einschalten', style: sans(18, strong: true)),
-            subtitle: info.blocked.isEmpty ? Text('Wähle unten zuerst Apps aus', style: sans(15, color: MannaColors.muted)) : null,
+            subtitle: info.blocked.isEmpty ? Text('Wähle unten zuerst Apps aus', style: sans(15, color: context.muted)) : null,
             value: info.enabled,
             onChanged: fixed || (!info.enabled && (!info.ready || info.blocked.isEmpty)) ? null : (v) => lock.save(enabled: v),
           ),
@@ -65,7 +66,7 @@ class LockPage extends StatelessWidget {
             value: '${info.goalSec ~/ 60} Min',
             children: [
               for (final m in _goals)
-                _chip('$m Min', info.goalSec == m * 60, fixed ? null : () => lock.save(goalSec: m * 60)),
+                Choice(label: '$m Min', on: info.goalSec == m * 60, onTap: fixed ? null : () => lock.save(goalSec: m * 60)),
             ],
           ),
           const Divider(),
@@ -75,8 +76,8 @@ class LockPage extends StatelessWidget {
             note: info.freeMinutes == 0 ? 'Bis 4 Uhr früh' : 'Eine Minute vorher kommt ein Hinweis',
             children: [
               for (final m in _frees)
-                _chip(freeLabel(m), info.freeMinutes == m, fixed ? null : () => lock.save(freeMinutes: m)),
-              _chip('Eigene Zeit', !_frees.contains(info.freeMinutes), fixed ? null : () => _own(context)),
+                Choice(label: freeLabel(m), on: info.freeMinutes == m, onTap: fixed ? null : () => lock.save(freeMinutes: m)),
+              Choice(label: 'Eigene Zeit', on: !_frees.contains(info.freeMinutes), onTap: fixed ? null : () => _own(context)),
             ],
           ),
           const Divider(),
@@ -84,7 +85,7 @@ class LockPage extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             minTileHeight: 64,
             title: Text('Notausgang', style: sans(18)),
-            subtitle: Text('Einmal pro Tag 5 Minuten', style: sans(15, color: MannaColors.muted)),
+            subtitle: Text('Einmal pro Tag 5 Minuten', style: sans(15, color: context.muted)),
             trailing: Text(info.emergencyLeft ? 'Bereit' : 'Benutzt', style: sans(17, strong: true)),
           ),
           const Divider(),
@@ -99,7 +100,11 @@ class LockPage extends StatelessWidget {
               children: [
                 Text(
                   'Bibeltext: Die Schlachter-Bibel 1951, © 1951 Genfer Bibelgesellschaft, unter der Lizenz '
-                  'Creative Commons Namensnennung 4.0, bezogen über eBible.org. Der Text ist unverändert.\n\n'
+                  'Creative Commons Namensnennung 4.0, bezogen über eBible.org. Vermerke zur Verszählung sind weggelassen, in Hesekiel 21 und Matthäus 21 fehlende Wörter ergänzt.\n\n'
+                  'Lutherbibel 1912, gemeinfrei, bezogen über eBible.org.\n\n'
+                  'Volxbibel 3.0, Neues Testament, von Martin Dreyer und den Mitwirkenden des Volxbibel-Wikis, unter der Lizenz '
+                  'Creative Commons Namensnennung, nicht kommerziell, Weitergabe unter gleichen Bedingungen 2.0 Deutschland '
+                  '(creativecommons.org/licenses/by-nc-sa/2.0/de). Fussnoten und zweite Fassungen einzelner Verse sind weggelassen.\n\n'
                   'Manna sammelt keine Daten. Alles bleibt auf deinem Handy.',
                   style: sans(15),
                 ),
@@ -110,19 +115,6 @@ class LockPage extends StatelessWidget {
       ),
     );
   }
-
-  Widget _chip(String label, bool on, VoidCallback? tap) => ChoiceChip(
-        label: Text(label),
-        selected: on,
-        showCheckmark: false,
-        labelStyle: sans(15, color: on ? Colors.white : (tap == null ? MannaColors.muted : MannaColors.ink)),
-        selectedColor: MannaColors.petrol,
-        disabledColor: on ? MannaColors.petrol : Colors.white,
-        backgroundColor: Colors.white,
-        side: BorderSide(color: on ? MannaColors.petrol : const Color(0x4010272D)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        onSelected: tap == null ? null : (_) => tap(),
-      );
 }
 
 class _Choice extends StatelessWidget {
@@ -144,7 +136,7 @@ class _Choice extends StatelessWidget {
                 Text(value, style: sans(17, strong: true)),
               ],
             ),
-            if (note != null) Text(note!, style: sans(15, color: MannaColors.muted)),
+            if (note != null) Text(note!, style: sans(15, color: context.muted)),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 4, children: children),
           ],
@@ -168,7 +160,7 @@ class _Setup extends StatelessWidget {
     ];
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
-      color: MannaColors.mist,
+      color: context.mist,
       elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
@@ -176,20 +168,20 @@ class _Setup extends StatelessWidget {
         child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Das braucht die Sperre', style: serif(21, color: MannaColors.ink)),
+          Text('Das braucht die Sperre', style: serif(21, color: context.ink)),
           for (final (kind, done, title, why) in steps)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(done ? Icons.check_circle : Icons.circle_outlined, color: MannaColors.petrol),
+              leading: Icon(done ? Icons.check_circle : Icons.circle_outlined, color: context.petrol),
               title: Text(title, style: sans(17)),
-              subtitle: Text(why, style: sans(15, color: MannaColors.muted)),
+              subtitle: Text(why, style: sans(15, color: context.muted)),
               onTap: done ? null : () => lock.ask(kind),
             ),
           if (!info.ready) ...[
             Text(
               'Ist ein Schalter grau? Öffne die App-Info, tippe oben rechts auf die drei Punkte und wähle '
               '«Eingeschränkte Einstellungen zulassen».',
-              style: sans(15, color: MannaColors.muted),
+              style: sans(15, color: context.muted),
             ),
             TextButton(onPressed: () => lock.ask('app'), child: const Text('App-Info öffnen')),
           ],

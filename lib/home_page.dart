@@ -9,11 +9,12 @@ String clockTime(DateTime t) => '${t.hour}:${t.minute.toString().padLeft(2, '0')
 
 /// Startseite und Sperrbildschirm in einem.
 class HomePage extends StatelessWidget {
-  const HomePage({super.key, required this.lock, required this.info, required this.story, required this.onRead, required this.onSetup});
+  const HomePage({super.key, required this.lock, required this.info, required this.story, required this.onRead, required this.onChoose, required this.onSetup});
   final Lock lock;
   final LockInfo info;
   final Story story;
   final VoidCallback onRead;
+  final VoidCallback onChoose;
   final VoidCallback onSetup;
 
   (String, String) get _words {
@@ -70,9 +71,9 @@ class HomePage extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(title, style: serif(34, color: MannaColors.ink)),
+                          Text(title, style: serif(34, color: context.ink)),
                           const SizedBox(height: 12),
-                          Text(text, style: sans(18, color: MannaColors.ink)),
+                          Text(text, style: sans(18, color: context.ink)),
                           const SizedBox(height: 32),
                         ],
                       ),
@@ -80,7 +81,15 @@ class HomePage extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _StoryCard(story: story, verse: verse, still: info.powerSave, onTap: onRead),
-                          const SizedBox(height: 20),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
+                              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                              onPressed: onChoose,
+                              child: const Text('Anderen Text wählen'),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           if (open && info.blockedApp != null) ...[
                             FilledButton(onPressed: lock.openBlocked, child: Text('${info.blockedApp} öffnen')),
                             TextButton(onPressed: onRead, child: const Text('Weiterlesen')),
@@ -120,7 +129,7 @@ class _StoryCard extends StatelessWidget {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
             child: ColoredBox(
-              color: MannaColors.mist,
+              color: context.mist,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -130,11 +139,11 @@ class _StoryCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(story.title, style: serif(21, color: MannaColors.ink)),
+                        Text(story.title, style: serif(21, color: context.ink)),
                         const SizedBox(height: 2),
                         Text(
-                          'Teil ${verse.part + 1} von ${story.parts.length}: ${story.parts[verse.part]}',
-                          style: sans(15, color: MannaColors.muted),
+                          story.place(verse),
+                          style: sans(15, color: context.muted),
                         ),
                       ],
                     ),

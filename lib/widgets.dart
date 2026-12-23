@@ -5,6 +5,28 @@ import 'package:flutter/material.dart';
 
 import 'theme.dart';
 
+/// Eine Wahl unter mehreren. Ohne [onTap] gerade nicht änderbar.
+class Choice extends StatelessWidget {
+  const Choice({super.key, required this.label, required this.on, required this.onTap});
+  final String label;
+  final bool on;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => ChoiceChip(
+        label: Text(label),
+        selected: on,
+        showCheckmark: false,
+        labelStyle: sans(15, color: on ? context.onPetrol : (onTap == null ? context.muted : context.ink)),
+        selectedColor: context.petrol,
+        disabledColor: on ? context.petrol : Colors.transparent,
+        backgroundColor: Colors.transparent,
+        side: BorderSide(color: on ? context.petrol : context.ink.withValues(alpha: .25)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        onSelected: onTap == null ? null : (_) => onTap!(),
+      );
+}
+
 /// Das rote Lesebändchen. Es hängt oben am Bildschirm und wächst beim Lesen.
 class Ribbon extends StatelessWidget {
   const Ribbon({super.key, required this.progress});

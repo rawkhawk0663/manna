@@ -29,7 +29,16 @@ class LockInfo {
 
   /// Name der App, die gerade geöffnet werden sollte.
   String? get blockedApp => _get<String?>('blockedApp', null);
+
+  /// Was gerade gelesen wird, und der wievielte Vers davon.
+  String get story => _get('story', 'josef');
   int get position => _get('position', 0);
+
+  /// Darstellung: ganzes Kapitel statt einzelner Verse, Schriftgrösse 0 bis 3,
+  /// 0 wie das Handy, 1 hell, 2 dunkel.
+  bool get wholeChapter => _get('wholeChapter', false);
+  int get textSize => _get('textSize', 1).clamp(0, 3);
+  int get theme => _get('theme', 0);
 
   bool get usage => _get('usage', false);
   bool get overlay => _get('overlay', false);
@@ -73,7 +82,13 @@ class Lock extends ValueNotifier<LockInfo> {
         'freeMinutes': ?freeMinutes,
       });
 
+  Future<void> look({bool? wholeChapter, int? textSize, int? theme}) =>
+      _call('look', {'wholeChapter': ?wholeChapter, 'textSize': ?textSize, 'theme': ?theme});
+
   Future<void> ask(String permission) => _channel.invokeMethod('ask', permission);
+
+  /// Wechselt den Text. Ohne [verse] geht es am gemerkten Ort weiter.
+  Future<void> openStory(String id, {int? verse}) => _call('story', {'story': id, 'verse': ?verse});
   Future<void> savePosition(int verse) => _channel.invokeMethod('position', verse);
   Future<void> openBlocked() => _channel.invokeMethod('openBlocked');
   Future<void> goHome() => _channel.invokeMethod('goHome');

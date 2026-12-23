@@ -52,7 +52,7 @@ class _AppsPageState extends State<AppsPage> {
                       if (i == list.length) {
                         return Padding(
                           padding: const EdgeInsets.all(24),
-                          child: Text('Telefon, Nachrichten und Einstellungen fehlen hier. Sie bleiben immer frei.', style: sans(15, color: MannaColors.muted)),
+                          child: Text('Telefon, Nachrichten und Einstellungen fehlen hier. Sie bleiben immer frei.', style: sans(15, color: context.muted)),
                         );
                       }
                       final a = list[i];

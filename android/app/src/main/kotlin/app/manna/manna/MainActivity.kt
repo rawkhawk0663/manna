@@ -66,6 +66,15 @@ class MainActivity : FlutterActivity() {
                         LockStore.update(this) { s, now, zone -> LockRules.useEmergency(s, now, zone) }
                         result.success(state())
                     }
+                    "look" -> {
+                        LockStore.setLook(this, call.argument("wholeChapter"), call.argument("textSize"), call.argument("theme"))
+                        result.success(state())
+                    }
+                    "story" -> {
+                        LockStore.setStory(this, call.argument<String>("story")!!)
+                        call.argument<Int>("verse")?.let { LockStore.setPosition(this, it) }
+                        result.success(state())
+                    }
                     "position" -> { LockStore.setPosition(this, call.arguments as Int); result.success(null) }
                     "ask" -> { ask(call.arguments as String); result.success(null) }
                     "openBlocked" -> {
@@ -110,13 +119,14 @@ class MainActivity : FlutterActivity() {
             "openUntil" to LockRules.openUntil(s, now),
             "emergencyLeft" to LockRules.emergencyLeft(s, now, zone),
             "blockedApp" to blockedApp?.let { label(it) },
+            "story" to LockStore.story(this),
             "position" to LockStore.position(this),
             "usage" to Permissions.usage(this),
             "overlay" to Permissions.overlay(this),
             "notify" to Permissions.notify(this),
             "battery" to Permissions.battery(this),
             "powerSave" to getSystemService(PowerManager::class.java).isPowerSaveMode,
-        )
+        ) + LockStore.look(this)
     }
 
     private fun ask(kind: String) {

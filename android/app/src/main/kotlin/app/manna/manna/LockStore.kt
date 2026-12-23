@@ -41,7 +41,30 @@ object LockStore {
         return s
     }
 
-    /** Leseplatz: wievielter Vers der Geschichte. */
-    fun position(c: Context) = prefs(c).getInt("position", 0)
-    fun setPosition(c: Context, value: Int) = prefs(c).edit().putInt("position", value).apply()
+    /** Darstellung beim Lesen. */
+    fun look(c: Context): Map<String, Any> = prefs(c).let {
+        mapOf(
+            "wholeChapter" to it.getBoolean("wholeChapter", false),
+            "textSize" to it.getInt("textSize", 1),
+            "theme" to it.getInt("theme", 0),
+        )
+    }
+
+    fun setLook(c: Context, wholeChapter: Boolean?, textSize: Int?, theme: Int?) = prefs(c).edit().apply {
+        wholeChapter?.let { putBoolean("wholeChapter", it) }
+        textSize?.let { putInt("textSize", it) }
+        theme?.let { putInt("theme", it) }
+    }.apply()
+
+    /** Was gerade gelesen wird: Dateiname unter assets/bibel. */
+    fun story(c: Context) = prefs(c).getString("story", JOSEF)!!
+    fun setStory(c: Context, id: String) = prefs(c).edit().putString("story", id).apply()
+
+    /** Leseplatz: der wievielte Vers. Jeder Text hat seinen eigenen. */
+    fun position(c: Context) = prefs(c).getInt(positionKey(c), 0)
+    fun setPosition(c: Context, value: Int) = prefs(c).edit().putInt(positionKey(c), value).apply()
+
+    // Josef behält den Namen aus Version 0.1.2, damit der Leseplatz bleibt.
+    private fun positionKey(c: Context) = story(c).let { if (it == JOSEF) "position" else "position/$it" }
+    private const val JOSEF = "josef"
 }
