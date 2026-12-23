@@ -1,0 +1,12 @@
+# Manna – Hinweise für die Entwicklung
+
+Android-App mit Lesesperre. Der Besitzer programmiert nicht selbst: Änderungen in einfacher Sprache erklären. Plan und Entscheide stehen in `BAUPLAN.md`, nach jeder Etappe nachführen.
+
+- **Sprache:** Oberfläche und Kommentare Deutsch, Schweizer Schreibweise («ss», Guillemets). Der Bibeltext bleibt im Wortlaut («daß»). Bezeichner im Code Englisch.
+- **Aufbau:** Flutter für die Oberfläche (`lib/`), Kotlin für die Sperre (`android/app/src/main/kotlin/app/manna/manna/`). Regeln nur in `LockRules.kt` (ohne Android, mit Tests); Dart zeigt nur, was `state()` meldet.
+- **Sperre:** `LockService` liest die Nutzungsdaten (`UsageStatsManager`) und startet `MainActivity`, wenn eine gesperrte App vorne ist. Das geht dank der Freigabe «Über anderen Apps einblenden» auch aus dem Hintergrund. Bewusst kein Bedienungshilfen-Dienst.
+- **Kein Internet:** Die App hat die Berechtigung nicht. So lassen.
+- **Bibeltexte:** nur gemeinfreie oder frei lizenzierte Übersetzungen, mit Quellenangabe.
+- **Gestaltung:** weiss, Petrol `#0E4A57`, Bändchen `#C4164F`; Literata und Hanken Grotesk. Farbe kommt aus den Landschaften. Animationen langsam und klein.
+- **Bau:** Jeder Push auf `main` prüft, probiert die Sperre auf einem Emulator (`tool/check_lock.sh`) und erstellt ein Release mit `Manna.apk` für Obtainium. Version = `VERSION_PREFIX` + Build-Nummer. Signiert mit `MANNA_KEYSTORE`/`MANNA_KEYSTORE_PASSWORD` (Geheimnisse); den Schlüssel nie wechseln, sonst gehen keine Updates.
+- **Prüfen:** `flutter analyze`, `flutter test` (Bildschirmfotos: `MANNA_SHOTS=<Ordner> flutter test`), `cd android && ./gradlew :app:testDebugUnitTest`.
