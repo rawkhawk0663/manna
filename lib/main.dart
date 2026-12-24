@@ -181,11 +181,7 @@ class _ShellState extends State<Shell> {
   /// Öffnet einen Vers aus Suche oder Lesezeichen. Schliessen führt dorthin zurück.
   Future<void> _look(String id, {int? chapter, int? verse}) async {
     final story = await Story.load(id);
-    var at = story.startOf(chapter ?? 1);
-    if (verse != null) {
-      final i = story.verses.lastIndexWhere((v) => v.chapter == chapter && int.parse(v.number.split('–').first) <= verse);
-      if (i >= 0) at = i;
-    }
+    final at = verse == null ? story.startOf(chapter ?? 1) : story.at(chapter!, verse);
     await _open(story, at, stay: true);
   }
 

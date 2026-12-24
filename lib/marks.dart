@@ -7,7 +7,8 @@ import 'story.dart';
 import 'theme.dart';
 
 /// Ein Lesezeichen. Es gilt für die Stelle, egal in welcher Übersetzung;
-/// [translation] sagt nur, worin man sie gelesen hat.
+/// [translation] sagt nur, worin man sie gelesen hat. Kapitel und Vers sind
+/// die gemeinsame Zählung (`Verse.from`).
 class Mark {
   const Mark(this.translation, this.book, this.chapter, this.verse);
   final Translation translation;
@@ -16,7 +17,7 @@ class Mark {
   final int verse;
 
   factory Mark.of(Story story, Verse v) =>
-      Mark(Translation.of(story.id), v.book, v.chapter, int.parse(v.number.split('–').first));
+      Mark(Translation.of(story.id), v.book, v.from ~/ 1000, v.from % 1000);
 
   /// Gespeichert als «l12/43:3:16».
   static Mark? parse(String s) {
@@ -29,9 +30,8 @@ class Mark {
   String toString() => '${bookId(translation, book)}:$chapter:$verse';
 
   bool marks(Verse v) {
-    if (v.book != book || v.chapter != chapter) return false;
-    final n = v.number.split('–').map(int.parse);
-    return verse >= n.first && verse <= n.last;
+    final at = chapter * 1000 + verse;
+    return v.book == book && at >= v.from && at <= v.to;
   }
 }
 
@@ -99,35 +99,36 @@ class _MarksPageState extends State<MarksPage> {
       future: _books[id] ??= Story.load(id),
       builder: (context, snap) {
         final story = snap.data;
-        final verse = story?.verses.where(m.marks).firstOrNull;
+        final verse = story?.verses.where(m.marks).lastOrNull; // Psalmen: nach der Überschrift
+        final where = verse == null ? place(m.book, m.chapter, m.verse) : story!.reference(verse);
         return ListTile(
           contentPadding: const EdgeInsets.fromLTRB(24, 8, 12, 8),
           title: Text(verse?.text ?? (story == null ? '' : tr('Diesen Vers gibt es hier nicht.', 'This translation does not have this verse.')), maxLines: 3, overflow: TextOverflow.ellipsis, style: serif(18, color: context.ink, height: 1.4)),
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              '${verse == null ? place(m.book, m.chapter, m.verse) : story!.reference(verse)}, ${t.label}',
+              '$where, ${t.label}',
               style: sans(15, color: context.muted),
             ),
           ),
           trailing: IconButton(
             tooltip: tr('Lesezeichen entfernen', 'Remove bookmark'),
             icon: const Icon(Icons.bookmark, color: MannaColors.ribbon),
-            onPressed: () => _remove(context, m),
+            onPressed: () => _remove(context, m, where),
           ),
-          onTap: () => widget.onOpen(id, chapter: m.chapter, verse: m.verse),
+          onTap: () => widget.onOpen(id, chapter: verse?.chapter ?? m.chapter, verse: verse == null ? m.verse : int.parse(verse.number.split('–').first)),
         );
       },
     );
   }
 
-  void _remove(BuildContext context, Mark m) {
+  void _remove(BuildContext context, Mark m, String where) {
     final before = widget.lock.value.marks;
     widget.lock.saveMarks([for (final x in before) if (x != '$m') x]);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text('${place(m.book, m.chapter, m.verse)} ${tr('entfernt', 'removed')}'),
+        content: Text('$where ${tr('entfernt', 'removed')}'),
         action: SnackBarAction(label: tr('Rückgängig', 'Undo'), onPressed: () => widget.lock.saveMarks(before)),
       ));
   }

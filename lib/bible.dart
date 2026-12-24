@@ -5,6 +5,7 @@ enum Translation {
   schlachter('s51', 'Schlachter 1951', 'Nah am Urtext, gut verständlich'),
   luther('l12', 'Luther 1912', 'Der klassische Wortlaut'),
   menge('mng', 'Menge 1939', 'Sehr genau, mit Ergänzungen in Klammern'),
+  neue('neu', 'NeÜ bibel.heute', 'Heutiges Deutsch, mit Fussnoten und Einleitungen'),
   volx('volx', 'Volxbibel', 'Heutige Umgangssprache, nur Neues Testament'),
   bsb('bsb', 'Berean Standard', 'Modern English, easy to follow'),
   web('web', 'World English', 'Modern English, fairly literal'),
@@ -16,6 +17,12 @@ enum Translation {
   final String note;
 
   bool get onlyNew => this == volx;
+
+  /// Vorwort und Einleitungen gehören dazu.
+  bool get hasIntros => this == neue;
+
+  /// Joel und Maleachi teilt die NeÜ anders ein.
+  int chapters(int book) => this == neue ? const {28: 4, 38: 3}[book] ?? books[book].chapters : books[book].chapters;
   bool get inEnglish => index >= bsb.index;
 
   /// Womit man in der Sprache der Oberfläche anfängt.

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'bible.dart';
+import 'intro_page.dart';
 import 'l10n.dart';
 import 'lock.dart';
 import 'look_sheet.dart';
@@ -104,6 +105,7 @@ class _ReadingPageState extends State<ReadingPage> {
                             footer: footer,
                           )
                         : VerseView(
+                            onNotes: (v) => _verseMenu(v, mark: false),
                             story: widget.story,
                             start: _at,
                             size: info.textSize,
@@ -157,10 +159,12 @@ class _ReadingPageState extends State<ReadingPage> {
     );
   }
 
-  /// Im ganzen Kapitel: Vers angetippt.
-  void _verseMenu(Verse v) => showModalBottomSheet<void>(
+  /// Im ganzen Kapitel: Vers angetippt. Sonst über den Knopf «Fussnoten».
+  void _verseMenu(Verse v, {bool mark = true}) => showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
+        isScrollControlled: true,
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .8),
         builder: (sheet) => SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
@@ -169,8 +173,23 @@ class _ReadingPageState extends State<ReadingPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(widget.story.reference(v), style: serif(22, color: context.ink)),
-                const SizedBox(height: 16),
-                FilledButton.icon(
+                const SizedBox(height: 12),
+                if (v.notes.isNotEmpty)
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final n in v.notes)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 14),
+                              child: Text.rich(TextSpan(children: markedSpans(n)), style: serif(18, color: context.ink, height: 1.5)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (mark) FilledButton.icon(
                   icon: const Icon(Icons.bookmark),
                   label: Text(widget.lock.value.isMarked(v) ? tr('Lesezeichen entfernen', 'Remove bookmark') : tr('Lesezeichen setzen', 'Add bookmark')),
                   onPressed: () {
@@ -208,6 +227,9 @@ class _ReadingPageState extends State<ReadingPage> {
       );
 }
 
+void openIntro(BuildContext context, Story story) =>
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => IntroPage.book(story.id)));
+
 /// Weisser Knopf auf dem Himmel.
 final onNight = FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: MannaColors.ink);
 
@@ -215,6 +237,7 @@ final onNight = FilledButton.styleFrom(backgroundColor: Colors.white, foreground
 class VerseView extends StatefulWidget {
   const VerseView({
     super.key,
+    required this.onNotes,
     required this.story,
     required this.start,
     required this.size,
@@ -226,6 +249,7 @@ class VerseView extends StatefulWidget {
     required this.onPart,
     required this.footer,
   });
+  final ValueChanged<Verse> onNotes;
   final Story story;
   final int start;
   final int size;
@@ -302,14 +326,23 @@ class _VerseViewState extends State<VerseView> {
               Text(heading, style: sans(16, color: soft)),
               const SizedBox(height: 16),
             ],
-            Flexible(child: FittedVerse(v.text, largest: const [25.0, 30.0, 36.0, 43.0][widget.size])),
+            Flexible(child: FittedVerse(v.marked, largest: const [25.0, 30.0, 36.0, 43.0][widget.size])),
             const SizedBox(height: 16),
             Text(widget.story.reference(v), style: sans(15, color: soft)),
+            if (v.notes.isNotEmpty)
+              _link(v.notes.length == 1 ? tr('Fussnote', 'Footnote') : '${v.notes.length} ${tr('Fussnoten', 'footnotes')}', () => widget.onNotes(v)),
+            if (v == _verses.first && widget.story.intro.isNotEmpty) _link(tr('Einleitung', 'Introduction'), () => openIntro(context, widget.story)),
           ],
         ),
       ),
     );
   }
+
+  Widget _link(String label, VoidCallback onTap) => TextButton(
+        style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: Colors.white),
+        onPressed: onTap,
+        child: Text(label, style: sans(15).copyWith(decoration: TextDecoration.underline, decorationColor: Colors.white)),
+      );
 
   Widget _end() => Padding(
         padding: const EdgeInsets.fromLTRB(24, 56, 64, 16),
@@ -446,6 +479,14 @@ class _ChapterViewState extends State<ChapterView> {
     super.dispose();
   }
 
+  /// Geht ein Vers nach einem Zwischentitel weiter, steht die Nummer nur einmal.
+  String _number(int i) {
+    final v = _chapter[i];
+    if (v.page != v.chapter && widget.story.chapters) return '(${v.chapter},${v.number})  ';
+    final same = i > 0 && _chapter[i - 1].number == v.number && _chapter[i - 1].chapter == v.chapter && _chapter[i - 1].book == v.book;
+    return same ? '' : '${v.number}  ';
+  }
+
   @override
   Widget build(BuildContext context) {
     final story = widget.story;
@@ -468,13 +509,25 @@ class _ChapterViewState extends State<ChapterView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(story.groupTitle(_chapter.first), style: serif(30, color: context.ink)),
+                      if (_first == 0 && story.intro.isNotEmpty)
+                        TextButton(
+                          style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                          onPressed: () => openIntro(context, story),
+                          child: Text(tr('Einleitung', 'Introduction')),
+                        ),
                       const SizedBox(height: 16),
                       for (final (i, v) in _chapter.indexed) ...[
-                        if (story.chapters && v.first && story.parts[v.part].isNotEmpty)
+                        if (story.chapters && v.first && story.parts[v.part].isNotEmpty) ...[
+                          for (final (n, o) in story.overOf(v).indexed)
+                            Padding(
+                              padding: EdgeInsets.only(top: i == 0 && n == 0 ? 0 : 20),
+                              child: Text(o, style: serif(size * 1.15, color: context.ink)),
+                            ),
                           Padding(
-                            padding: EdgeInsets.only(top: i == 0 ? 0 : 20, bottom: 8),
+                            padding: EdgeInsets.only(top: story.overOf(v).isNotEmpty ? 6 : i == 0 ? 0 : 20, bottom: 8),
                             child: Text(story.parts[v.part], style: sans(size * .9, strong: true, color: context.muted)),
                           ),
+                        ],
                         GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () => widget.onVerse(v),
@@ -487,8 +540,8 @@ class _ChapterViewState extends State<ChapterView> {
                                   alignment: PlaceholderAlignment.middle,
                                   child: Icon(Icons.bookmark, size: size, color: MannaColors.ribbon, semanticLabel: tr('Lesezeichen', 'Bookmark')),
                                 ),
-                              TextSpan(text: '${v.number}  ', style: sans(size * .68, strong: true, color: context.muted)),
-                              TextSpan(text: v.text),
+                              TextSpan(text: _number(i), style: sans(size * .68, strong: true, color: context.muted)),
+                              ...markedSpans(v.marked, star: context.petrol),
                             ],
                           ),
                           style: serif(size, color: context.ink, height: 1.55),
@@ -538,8 +591,8 @@ class _ChapterViewState extends State<ChapterView> {
 
 /// Schreibt den Vers so gross, wie er in den Platz passt, höchstens [largest].
 class FittedVerse extends StatelessWidget {
-  const FittedVerse(this.text, {super.key, required this.largest});
-  final String text;
+  const FittedVerse(this.marked, {super.key, required this.largest});
+  final String marked;
   final double largest;
 
   @override
@@ -548,10 +601,11 @@ class FittedVerse extends StatelessWidget {
           final scaler = MediaQuery.textScalerOf(context);
           // Genau so messen, wie Text unten zeichnet (samt geerbtem Stil).
           final base = DefaultTextStyle.of(context).style;
+          final spans = markedSpans(marked);
           var size = largest;
           while (scaler.scale(size) > 13) {
             final p = TextPainter(
-              text: TextSpan(text: text, style: base.merge(serif(size, height: 1.42))),
+              text: TextSpan(children: spans, style: base.merge(serif(size, height: 1.42))),
               textDirection: TextDirection.ltr,
               textScaler: scaler,
             )..layout(maxWidth: box.maxWidth);
@@ -562,7 +616,7 @@ class FittedVerse extends StatelessWidget {
           }
           return SingleChildScrollView(
             physics: const NeverScrollableScrollPhysics(),
-            child: Text(text, style: serif(size, color: Colors.white, height: 1.42)),
+            child: Text.rich(TextSpan(children: spans), style: serif(size, color: Colors.white, height: 1.42)),
           );
         },
       );

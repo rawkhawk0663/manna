@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'bible.dart';
 import 'l10n.dart';
+import 'story.dart';
 
 /// Ein Vers für die Suche. [plain] ist der vereinfachte Text.
 class Entry {
@@ -62,7 +63,7 @@ class Index {
         for (final MapEntry(key: book, value: source) in files.entries)
           for (final p in ((jsonDecode(source) as Map)['parts'] as List).cast<Map<String, Object?>>())
             for (final v in (p['verses']! as List).cast<List<Object?>>())
-              Entry(book, v[0]! as int, '${v[1]}', v[2]! as String, simplify(v[2]! as String).$1),
+              Entry(book, v[0]! as int, '${v[1]}', unmarked(v[2]! as String), simplify(unmarked(v[2]! as String)).$1),
       ]);
 
   static final _loaded = <Translation, Future<Index>>{};
@@ -128,7 +129,7 @@ const _short = {
 
 /// Versteht «Johannes 3,16», «joh 3 16», «1.Mose 1», «Psalm 23» und «John 3:16»,
 /// die Namen immer in beiden Sprachen. Kurzformen gelten zuerst in der Sprache der Oberfläche.
-({int book, int chapter, int? verse})? parseReference(String s) {
+({int book, int chapter, int? verse})? parseReference(String s, [Translation translation = Translation.schlachter]) {
   final m = RegExp(r'^\s*((?:[1-5]\s*\.?\s*)?[a-zäöü]+(?:\s+of\s+[a-z]+)?)\.?\s*(\d{1,3})(?:\s*[,:. ]\s*(\d{1,3}))?\s*$', caseSensitive: false).firstMatch(s);
   if (m == null) return null;
   String tight(String s) => plain(s).replaceAll(' ', '');
@@ -138,6 +139,6 @@ const _short = {
   if (book < 0) book = books.indexWhere((b) => tight(b.name).startsWith(name));
   if (book < 0) book = books.indexWhere((b) => tight(other(b)).startsWith(name));
   final chapter = int.parse(m[2]!);
-  if (book < 0 || chapter < 1 || chapter > books[book].chapters) return null;
+  if (book < 0 || chapter < 1 || chapter > translation.chapters(book)) return null;
   return (book: book, chapter: chapter, verse: m[3] == null ? null : int.parse(m[3]!));
 }

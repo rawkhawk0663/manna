@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'bible.dart';
 import 'l10n.dart';
 import 'lock.dart';
+import 'intro_page.dart';
 import 'marks.dart';
 import 'search_page.dart';
 import 'story.dart';
@@ -63,6 +64,12 @@ class _LibraryPageState extends State<LibraryPage> {
           TranslationRow(chosen: _translation, onChoose: (t) => setState(() => _translation = t)),
           const SizedBox(height: 4),
           Text(_translation.note, style: sans(15, color: context.muted)),
+          if (_translation.hasIntros)
+            TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
+              onPressed: () => _push(IntroPage.preface(_translation)),
+              child: Text(tr('Vorwort des Übersetzers', 'Translator’s preface')),
+            ),
           if (!_translation.onlyNew) ...[
             const SizedBox(height: 16),
             Wrap(
@@ -106,13 +113,19 @@ class _LibraryPageState extends State<LibraryPage> {
           onPressed: () => widget.onOpen(id),
           child: Text(tr('Beim letzten Vers weiterlesen', 'Continue from the last verse')),
         ),
+        if (_translation.hasIntros)
+          TextButton(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            onPressed: () => _push(IntroPage.book(id)),
+            child: Text(tr('Einleitung', 'Introduction')),
+          ),
         const SizedBox(height: 4),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (var c = 1; c <= b.chapters; c++)
-              _chapter(context, b, c, i == _here && widget.verse.chapter == c, () => widget.onOpen(id, chapter: c)),
+            for (var c = 1; c <= _translation.chapters(i); c++)
+              _chapter(context, b, c, i == _here && widget.verse.page == c, () => widget.onOpen(id, chapter: c)),
           ],
         ),
       ],

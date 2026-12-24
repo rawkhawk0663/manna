@@ -6,6 +6,40 @@ import 'theme.dart';
 
 String openLabel(String app) => tr('$app öffnen', 'Open $app');
 
+/// Text mit <i> und <b>. Mit [star] haben die Sternchen der Fussnoten diese Farbe.
+List<TextSpan> markedSpans(String s, {Color? star}) {
+  final spans = <TextSpan>[];
+  var italic = false, bold = false, from = 0;
+  void add(String text, [Color? color]) {
+    if (text.isEmpty) return;
+    spans.add(TextSpan(
+      text: text,
+      style: italic || bold || color != null
+          ? TextStyle(
+              color: color,
+              fontStyle: italic ? FontStyle.italic : null,
+              fontVariations: bold ? const [FontVariation('wght', 700)] : null,
+            )
+          : null,
+    ));
+  }
+
+  for (final m in RegExp(star == null ? '</?[ib]>' : r'</?[ib]>|\*').allMatches(s)) {
+    add(s.substring(from, m.start));
+    from = m.end;
+    switch (m[0]) {
+      case '<i>' || '</i>':
+        italic = m[0] == '<i>';
+      case '<b>' || '</b>':
+        bold = m[0] == '<b>';
+      default:
+        add('*', star);
+    }
+  }
+  add(s.substring(from));
+  return spans;
+}
+
 /// Eine Wahl unter mehreren. Ohne [onTap] gerade nicht änderbar.
 class Choice extends StatelessWidget {
   const Choice({super.key, required this.label, required this.on, required this.onTap});
@@ -29,13 +63,30 @@ class Choice extends StatelessWidget {
 }
 
 /// Die Übersetzungen in der Sprache der Oberfläche, in einer Zeile zum Wischen.
-class TranslationRow extends StatelessWidget {
+class TranslationRow extends StatefulWidget {
   const TranslationRow({super.key, required this.chosen, required this.onChoose, this.withNewOnly = true});
   final Translation chosen;
   final ValueChanged<Translation> onChoose;
 
   /// Auch Übersetzungen, die nur das Neue Testament haben.
   final bool withNewOnly;
+
+  @override
+  State<TranslationRow> createState() => _TranslationRowState();
+}
+
+class _TranslationRowState extends State<TranslationRow> {
+  final _chosen = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    // Die gewählte soll gleich zu sehen sein.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final box = _chosen.currentContext?.findRenderObject();
+      if (box != null) Scrollable.of(_chosen.currentContext!).position.ensureVisible(box, alignment: .5);
+    });
+  }
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -45,7 +96,13 @@ class TranslationRow extends StatelessWidget {
           spacing: 8,
           children: [
             for (final t in Translation.offered)
-              if (withNewOnly || !t.onlyNew) Choice(label: t.label, on: t == chosen, onTap: () => onChoose(t)),
+              if (widget.withNewOnly || !t.onlyNew)
+                Choice(
+                  key: t == widget.chosen ? _chosen : null,
+                  label: t.label,
+                  on: t == widget.chosen,
+                  onTap: () => widget.onChoose(t),
+                ),
           ],
         ),
       );

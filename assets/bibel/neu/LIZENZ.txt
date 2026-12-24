@@ -1,0 +1,8 @@
+NeÜ bibel.heute, Neue evangelistische Übersetzung, Textstand 2026, © Karl-Heinz Vanheiden (neue.derbibelvertrauen.de), mit freundlicher Genehmigung des Übersetzers.
+Der Text ist unverändert, mit Vorwort, Einleitungen und allen Fussnoten.
+Er darf nicht in kostenpflichtige Programme und nicht in andere Veröffentlichungen übernommen werden.
+
+Die GPL von Manna gilt für diesen Text nicht. Wer ihn verwenden will, fragt den
+Übersetzer. Wer Manna verkaufen will, muss diesen Ordner entfernen.
+
+This text is not covered by Manna's GPL. Ask the translator before using it.

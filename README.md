@@ -11,7 +11,7 @@ Zuerst lesen, dann scrollen. Manna sperrt auf dem Android-Handy die Apps, die du
 - **Geschichten:** 45 Geschichten und Sammlungen von der Schöpfung bis zum Schiffbruch, in kurzen Teilen mit Lesezeit. Manna zeigt, was du schon gelesen hast, und jede Geschichte hat ihre eigene Landschaft.
 - **Suche und Lesezeichen:** Wörter oder Stellen wie «Johannes 3,16» finden und Verse merken.
 - **Andere Bibel-Apps:** Lesen in der Bibel-App von YouVersion, in «Die Bibel. Begleiter im Alltag» oder in einer App deiner Wahl zählt mit. Manna sieht dort nur die Zeit.
-- **Texte:** ganze Bibel in Schlachter 1951, Luther 1912 und Menge 1939, Neues Testament in der Volxbibel. Auf Englisch: Berean Standard Bible, World English Bible und King James Version. Alles ohne Internet.
+- **Texte:** ganze Bibel in Schlachter 1951, Luther 1912, Menge 1939 und NeÜ bibel.heute (mit Fussnoten und Einleitungen), Neues Testament in der Volxbibel. Auf Englisch: Berean Standard Bible, World English Bible und King James Version. Alles ohne Internet.
 - **Sprache:** Deutsch oder Englisch, wie das Handy oder nach Wahl. Angezeigt werden jeweils die Übersetzungen in dieser Sprache.
 - **Notausgang:** einmal pro Tag 5 Minuten.
 - **Privat:** Alles bleibt auf dem Handy. Die App hat keinen Zugriff aufs Internet.
@@ -32,5 +32,6 @@ Manna braucht Android 8 oder neuer und führt beim ersten Start durch die nötig
   - Lutherbibel 1912, gemeinfrei, bezogen über [eBible.org](https://ebible.org/deu1912/copyright.htm)
   - Menge-Bibel 1939, gemeinfrei, nach der Markdown-Fassung [renehamburger/Menge-Bibel](https://github.com/renehamburger/Menge-Bibel) (CC0). Fussnoten und Zwischentitel sind weggelassen, die Verszählung ist angeglichen, in der Vorlage fehlende Verse sind ergänzt.
   - Berean Standard Bible, World English Bible und King James Version, gemeinfrei, bezogen über eBible.org ([BSB](https://ebible.org/engbsb/copyright.htm), [WEB](https://ebible.org/engwebp/copyright.htm), [KJV](https://ebible.org/eng-kjv2006/copyright.htm)). In Grossbritannien liegt das Druckrecht der King James Version bei der Krone.
+  - NeÜ bibel.heute, Neue evangelistische Übersetzung, Textstand 2026, © Karl-Heinz Vanheiden ([neue.derbibelvertrauen.de](https://neue.derbibelvertrauen.de/)), mit freundlicher Genehmigung des Übersetzers. Der Text ist unverändert, mit Vorwort, Einleitungen und allen Fussnoten. Er darf nicht in kostenpflichtige Programme und nicht in andere Veröffentlichungen übernommen werden. Siehe [LIZENZ.txt](assets/bibel/neu/LIZENZ.txt).
   - Volxbibel 3.0, Neues Testament, von Martin Dreyer und den Mitwirkenden des Volxbibel-Wikis, [CC BY-NC-SA 2.0 DE](https://creativecommons.org/licenses/by-nc-sa/2.0/de/), bezogen über [volxbibel/data](https://github.com/volxbibel/data) ([Mitwirkende](assets/bibel/volx/LIZENZ.txt)). Fussnoten und zweite Fassungen einzelner Verse sind weggelassen. **Nur nicht-kommerziell:** Wer Manna verkaufen will, muss diesen Text entfernen.
 - Schriften: Literata und Hanken Grotesk, SIL Open Font License 1.1

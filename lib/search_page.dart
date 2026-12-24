@@ -52,7 +52,7 @@ class _SearchPageState extends State<SearchPage> {
 
   void _search() => setState(() {
         _query = _text.text.trim();
-        final p = parseReference(_query);
+        final p = parseReference(_query, _translation);
         _place = p != null && _translation.onlyNew && p.book < firstNew ? null : p;
         _used = _query;
         _found = _index?.find(_query) ?? const [];

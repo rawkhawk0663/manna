@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -162,8 +163,9 @@ void main() {
           // Die Volxbibel fasst Verse zusammen, und in den neueren englischen fehlen
           // einzelne Verse, die nur in späten Handschriften stehen.
           if (!t.onlyNew) {
-            expect((verses.first.chapter, int.parse(verses.first.number)), passages.first.from, reason: '${s.title} $i');
-            expect((verses.last.chapter, int.parse(verses.last.number)), passages.last.to, reason: '${s.title} $i');
+            final (first, last) = (passages.first.from, passages.last.to);
+            expect(verses.first.from, first.$1 * 1000 + first.$2, reason: '${s.title} $i');
+            expect(last.$1 * 1000 + last.$2, inInclusiveRange(verses.last.from, verses.last.to), reason: '${s.title} $i $t');
           }
           expect(x.minutes(i), lessThanOrEqualTo(10));
         }
@@ -325,15 +327,19 @@ void main() {
         final s = read(bookId(t, i));
         expect(s.title, books[i].name);
         for (var c = 1; c <= books[i].chapters; c++) {
-          expect(s.verses[s.startOf(c)].number, startsWith('1'), reason: '${t.label} ${s.title} $c');
+          // In der NeÜ beginnen vier Kapitel mit dem Ende des Verses davor.
+          if (t != Translation.neue) expect(s.verses[s.startOf(c)].number, startsWith('1'), reason: '${t.label} ${s.title} $c');
         }
-        expect(s.verses.last.chapter, books[i].chapters);
+        expect(s.verses.last.chapter, t.chapters(i));
         for (final v in s.verses) {
           expect(v.text, isNotEmpty);
           // Reste von Fussnoten und fremder Verszählung
-          expect(v.text, isNot(contains(RegExp(r"''|\*|[<>{}]|\(\d+-|\[\d"))), reason: '${t.label} ${s.reference(v)}');
+          final text = t == Translation.neue ? v.text.replaceAll('*', '') : v.text;
+          expect(text, isNot(contains(RegExp(r"''|\*|[<>{}]|\(\d+-|\[\d"))), reason: '${t.label} ${s.reference(v)}');
         }
-        expect(s.verses.map((v) => '${v.chapter},${v.number}').toSet(), hasLength(s.verses.length));
+        // In der NeÜ steht manchmal ein Zwischentitel mitten im Vers.
+        final split = t == Translation.neue ? 4 : 0;
+        expect(s.verses.map((v) => '${v.chapter},${v.number}').toSet().length, greaterThanOrEqualTo(s.verses.length - split));
         counts[t] = (counts[t] ?? 0) + s.verses.length;
       }
     }
@@ -347,6 +353,46 @@ void main() {
     expect(counts[Translation.bsb], 31086);
     expect(counts[Translation.web], 31098);
     expect(counts[Translation.kjv], 31102);
+  });
+
+  test('NeÜ: eigene Zählung, Fussnoten, Einleitungen, Vorwort', () {
+    Verse at(int book, String place) {
+      final s = read(bookId(Translation.neue, book));
+      return s.verses.lastWhere((v) => s.reference(v) == place);
+    }
+
+    var notes = 0;
+    for (var i = 0; i < books.length; i++) {
+      final s = read(bookId(Translation.neue, i));
+      expect(s.intro.length, greaterThanOrEqualTo(4), reason: s.title);
+      expect(s.verses.last.page, Translation.neue.chapters(i), reason: s.title);
+      final (from, old) = (s.verses.map((v) => v.from), read(bookId(Translation.schlachter, i)).verses);
+      expect([...from]..sort(), from, reason: s.title);
+      expect({for (final v in s.verses) ...[v.from, v.to]}, containsAll([old.first.from, old.last.from]));
+      for (final v in s.verses) {
+        notes += v.notes.length;
+        expect(v.text, isNot(contains('<')));
+        expect('<i>'.allMatches(v.marked).length, '</i>'.allMatches(v.marked).length);
+      }
+    }
+    expect(notes, 4099);
+    expect(at(18, 'Psalm 51,3').from, 51001);
+    expect(at(28, 'Joel 4,1').from, 3001);
+    expect(at(38, 'Maleachi 3,19').from, 4001);
+    expect(at(22, 'Jesaja 63,19').from, 64001);
+    expect(at(15, 'Nehemia 7,72').page, 8);
+    expect(at(40, 'Markus 1,3').notes.single, startsWith('1,3: Maleachi 3,1 und Jesaja 40,3.'));
+    // Lesezeichen und Wechsel gehen über die gemeinsame Zählung.
+    final s = read('s51/29'), n = read('neu/29');
+    final joel = n.verses[n.at(4, 1)];
+    expect(s.reference(s.verses[s.find(joel)]), 'Joel 3,1');
+    expect(n.reference(n.verses[n.find(s.verses[s.at(3, 1)])]), 'Joel 4,1');
+    expect(Mark.of(n, joel).marks(s.verses[s.at(3, 1)]), isTrue);
+    expect(parseReference('Joel 4,1', Translation.neue)?.chapter, 4);
+    expect(parseReference('Joel 4,1'), isNull);
+    final preface = parseLines(jsonDecode(File('assets/bibel/neu/vorwort.json').readAsStringSync()) as List<Object?>);
+    expect(preface.first.text, 'Vorwort des Übersetzers');
+    expect(preface.last.text, 'Karl-Heinz Vanheiden');
   });
 
   test('Beim Wechsel der Übersetzung bleibt die Stelle', () {
@@ -486,7 +532,7 @@ void main() {
   final german = RegExp('[äöüßÄÖÜ«»]|\\b(und|der|die|das|nicht|lesen|Lesen|Lies|Min|Teil|Kapitel|Sperre|Weiter|dein|Deine|zuerst|Zuerst|Apps offen|Verse?n)\\b');
   void onlyEnglish(WidgetTester t, String where, {List<String> except = const []}) {
     for (final w in t.widgetList<RichText>(find.byType(RichText))) {
-      final text = w.text.toPlainText();
+      final text = w.text.toPlainText().replaceAll('NeÜ', '');
       if (!except.contains(text)) expect(text, isNot(contains(german)), reason: where);
     }
     for (final w in t.widgetList<Tooltip>(find.byType(Tooltip))) {
@@ -641,6 +687,59 @@ void main() {
     await close(t);
   });
 
+  testWidgets('NeÜ: Einleitung, Fussnoten, ganzes Kapitel', (t) async {
+    story = read('neu/41');
+    android.state.addAll({'story': 'neu/41', 'position': 0});
+    await start(t);
+    await t.tap(find.widgetWithText(FilledButton, 'Lesen'));
+    await settle(t);
+    await save(t, 'neue_vers');
+    await t.tap(find.text('Einleitung'));
+    await wait(t);
+    await settle(t);
+    expect(find.text('Das Markus-Evangelium'), findsOneWidget);
+    await save(t, 'neue_einleitung');
+    await t.tap(find.byType(BackButton));
+    await settle(t);
+    for (var i = 0; i < 2; i++) {
+      await t.fling(find.byType(PageView), const Offset(0, -400), 2000);
+      await settle(t);
+    }
+    await t.tap(find.text('Fussnote'));
+    await settle(t);
+    expect(find.textContaining('1,3: Maleachi 3,1'), findsOneWidget);
+    await save(t, 'neue_fussnote');
+    await t.tapAt(const Offset(20, 100));
+    await settle(t);
+    await t.tap(find.byTooltip('Schliessen'));
+    await settle(t);
+    await t.tap(find.text('Bibel aufschlagen'));
+    await settle(t);
+    await save(t, 'neue_bibel');
+    await t.tap(find.text('Vorwort des Übersetzers'));
+    await wait(t);
+    await settle(t);
+    expect(find.textContaining('ist eine Übertragung der Bibel ins heutige Deutsch', findRichText: true), findsOneWidget);
+    await save(t, 'neue_vorwort');
+    await close(t);
+  });
+
+  testWidgets('NeÜ: ganzes Kapitel mit Überschriften', (t) async {
+    story = read('neu/16');
+    android.state.addAll({'story': 'neu/16', 'position': story.startOf(8), 'wholeChapter': true});
+    await start(t);
+    await t.tap(find.text('Weiterlesen'));
+    await settle(t);
+    expect(find.text('Nehemia 8'), findsOneWidget);
+    expect(find.text('Die Feste werden gefeiert'), findsOneWidget);
+    await save(t, 'neue_kapitel');
+    await t.tap(find.textContaining('(7,72)', findRichText: true));
+    await settle(t);
+    expect(find.textContaining('Wörtlich: der 7. Monat', findRichText: true), findsOneWidget);
+    await save(t, 'neue_vers_menu');
+    await close(t);
+  });
+
   testWidgets('Der laufende Text folgt der Sprache', (t) async {
     await start(t);
     final lock = Lock();
@@ -653,7 +752,7 @@ void main() {
     expect(after.verses[android.state['position']! as int].chapter, before.verses[30].chapter);
     expect(Translation.offered, [Translation.bsb, Translation.web, Translation.kjv]);
     english = false;
-    expect(Translation.offered, [Translation.schlachter, Translation.luther, Translation.menge, Translation.volx]);
+    expect(Translation.offered, [Translation.schlachter, Translation.luther, Translation.menge, Translation.neue, Translation.volx]);
     await close(t);
   });
 
