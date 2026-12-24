@@ -95,7 +95,6 @@ void main() {
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    story = read('josef');
     for (final (family, file) in [('Literata', 'Literata'), ('HankenGrotesk', 'HankenGrotesk')]) {
       final bytes = File('assets/fonts/$file.ttf').readAsBytesSync();
       await (FontLoader(family)..addFont(Future.value(ByteData.sublistView(bytes)))).load();
@@ -137,6 +136,7 @@ void main() {
   Future<void> close(WidgetTester t) => t.pumpWidget(const SizedBox());
 
   setUp(() {
+    story = read('josef');
     android = FakeAndroid();
     english = false;
     // Gemerkte Dateien aus einem früheren Test kommen sonst nie an.
