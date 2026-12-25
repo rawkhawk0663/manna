@@ -740,6 +740,55 @@ void main() {
     await close(t);
   });
 
+  testWidgets('Beim Lesen die Übersetzung wechseln, die Stelle bleibt', (t) async {
+    story = read('sturm');
+    android.state.addAll({'story': 'sturm', 'position': 8});
+    await start(t);
+    await t.tap(find.text('Weiterlesen'));
+    await settle(t);
+    final place = story.reference(story.verses[8]);
+    expect(find.text(place), findsOneWidget);
+    await t.tap(find.byTooltip('Darstellung'));
+    await settle(t);
+    await save(t, 'darstellung_uebersetzung');
+    await t.ensureVisible(find.text('NeÜ bibel.heute'));
+    await t.pump();
+    await t.tap(find.text('NeÜ bibel.heute'));
+    await wait(t);
+    await settle(t);
+    expect(android.state['story'], 'sturm@neu');
+    final neue = read('sturm@neu');
+    expect(neue.reference(neue.verses[android.state['position']! as int]), place);
+    // Auch im ganzen Kapitel
+    await t.tap(find.text('Ganzes Kapitel'));
+    await t.ensureVisible(find.text('Luther 1912'));
+    await t.pump();
+    await t.tap(find.text('Luther 1912'));
+    await wait(t);
+    await t.tapAt(const Offset(100, 80));
+    await settle(t);
+    expect(android.state['story'], 'sturm@l12');
+    await save(t, 'uebersetzung_kapitel');
+    await t.tap(find.byTooltip('Schliessen'));
+    await settle(t);
+    // Weiterlesen bleibt in der neuen Übersetzung.
+    await t.tap(find.text('Weiterlesen'));
+    await settle(t);
+    expect(android.state['story'], 'sturm@l12');
+    await close(t);
+  });
+
+  testWidgets('Volxbibel beim Lesen nur im Neuen Testament', (t) async {
+    await start(t);
+    await t.tap(find.widgetWithText(FilledButton, 'Lesen'));
+    await settle(t);
+    await t.tap(find.byTooltip('Darstellung'));
+    await settle(t);
+    expect(find.text('Menge 1939'), findsOneWidget);
+    expect(find.text('Volxbibel'), findsNothing);
+    await close(t);
+  });
+
   testWidgets('Der laufende Text folgt der Sprache', (t) async {
     await start(t);
     final lock = Lock();

@@ -10,36 +10,41 @@ import 'lock.dart';
 import 'look_sheet.dart';
 import 'marks.dart';
 import 'scenes.dart';
+import 'stories.dart';
 import 'story.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
 /// Lesen: ein Vers pro Bildschirm oder ein ganzes Kapitel. Misst die Lesezeit.
 class ReadingPage extends StatefulWidget {
-  const ReadingPage({super.key, required this.lock, required this.story, this.next, this.onNext});
+  const ReadingPage({super.key, required this.lock, required this.story, required this.next, required this.onStory});
   final Lock lock;
   final Story story;
 
-  /// Das Buch oder die Geschichte danach, falls es das gibt.
-  final String? next;
-  final VoidCallback? onNext;
+  /// Das Buch oder die Geschichte nach dieser, falls es das gibt.
+  final (String, VoidCallback)? Function(Story story) next;
+
+  /// Man liest in einer anderen Übersetzung weiter.
+  final ValueChanged<Story> onStory;
 
   @override
   State<ReadingPage> createState() => _ReadingPageState();
 }
 
 class _ReadingPageState extends State<ReadingPage> {
-  late int _at = widget.lock.value.position.clamp(0, widget.story.verses.length - 1);
+  late Story _story = widget.story;
+  late int _at = widget.lock.value.position.clamp(0, _story.verses.length - 1);
   late final AppLifecycleListener _life;
   late final Timer _timer;
   final _clock = ReadingClock();
   final _waiting = ValueNotifier(false);
   bool _visible = true;
+  Translation? _wanted;
 
   @override
   void initState() {
     super.initState();
-    _clock.show(widget.story.verses[_at].text);
+    _clock.show(_story.verses[_at].text);
     _life = AppLifecycleListener(onStateChange: (s) => _visible = s == AppLifecycleState.resumed);
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _second());
   }
@@ -62,9 +67,32 @@ class _ReadingPageState extends State<ReadingPage> {
     widget.lock.savePosition(verse);
   }
 
+  /// Dieselbe Stelle in einer anderen Übersetzung.
+  Future<void> _translate(Translation t) async {
+    _wanted = t;
+    final book = bookOf(_story.id);
+    final story = await Story.load(book >= 0 ? bookId(t, book) : storyId(t, slugOf(_story.id)));
+    // Inzwischen eine andere gewählt oder geschlossen
+    if (!mounted || _wanted != t || story.id == _story.id) return;
+    final at = _at == 0 ? 0 : story.find(_story.verses[_at]);
+    await widget.lock.openStory(story.id, verse: at);
+    if (!mounted || _wanted != t) return;
+    setState(() {
+      _story = story;
+      _at = at;
+    });
+    _shown(words(story.verses[at].text));
+    widget.onStory(story);
+  }
+
+  bool get _inNew {
+    final book = bookOf(_story.id);
+    return book >= 0 ? book >= firstNew : storyDef(slugOf(_story.id)).inNew;
+  }
+
   void _partRead(int part) {
-    final slug = slugOf(widget.story.id);
-    if (!widget.story.chapters && !widget.lock.value.hasRead(slug, part)) widget.lock.partRead(slug, part);
+    final slug = slugOf(_story.id);
+    if (!_story.chapters && !widget.lock.value.hasRead(slug, part)) widget.lock.partRead(slug, part);
   }
 
   @override
@@ -82,36 +110,39 @@ class _ReadingPageState extends State<ReadingPage> {
           final color = info.wholeChapter ? context.ink : Colors.white;
           final light = !info.wholeChapter || Theme.of(context).brightness == Brightness.dark;
           final top = MediaQuery.viewPaddingOf(context).top + 4;
+          final next = widget.next(_story);
           final footer = info.free && info.enabled ? _done(info) : _hint();
           return AnnotatedRegion<SystemUiOverlayStyle>(
             value: light ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
             child: Scaffold(
-              backgroundColor: info.wholeChapter ? null : Color(sceneOf(widget.story).sky),
+              backgroundColor: info.wholeChapter ? null : Color(sceneOf(_story).sky),
               body: Stack(
                 children: [
                   Positioned.fill(
                     child: info.wholeChapter
                         ? ChapterView(
-                            story: widget.story,
+                            key: ValueKey(_story.id),
+                            story: _story,
                             start: _at,
                             size: info.textSize,
                             isMarked: info.isMarked,
                             onVerse: _verseMenu,
-                            next: widget.next,
-                            onNext: widget.onNext,
+                            next: next?.$1,
+                            onNext: next?.$2,
                             onReached: _reached,
                             onShown: _shown,
                             onPart: _partRead,
                             footer: footer,
                           )
                         : VerseView(
+                            key: ValueKey(_story.id),
                             onNotes: (v) => _verseMenu(v, mark: false),
-                            story: widget.story,
+                            story: _story,
                             start: _at,
                             size: info.textSize,
                             still: isStill(context, info),
-                            next: widget.next,
-                            onNext: widget.onNext,
+                            next: next?.$1,
+                            onNext: next?.$2,
                             onReached: _reached,
                             onShown: _shown,
                             onPart: _partRead,
@@ -132,7 +163,7 @@ class _ReadingPageState extends State<ReadingPage> {
                     Positioned(
                       right: 100,
                       top: top,
-                      child: _markButton(info, widget.story.verses[_at], color),
+                      child: _markButton(info, _story.verses[_at], color),
                     ),
                   Positioned(
                     right: 52,
@@ -140,7 +171,7 @@ class _ReadingPageState extends State<ReadingPage> {
                     child: IconButton(
                       icon: Icon(Icons.text_fields, color: color),
                       tooltip: tr('Darstellung', 'Display'),
-                      onPressed: () => showLookSheet(context, widget.lock),
+                      onPressed: () => showLookSheet(context, widget.lock, withNewOnly: _inNew, onTranslation: _translate),
                     ),
                   ),
                 ],
@@ -155,7 +186,7 @@ class _ReadingPageState extends State<ReadingPage> {
     return IconButton(
       icon: Icon(on ? Icons.bookmark : Icons.bookmark_border, color: color),
       tooltip: on ? tr('Lesezeichen entfernen', 'Remove bookmark') : tr('Lesezeichen setzen', 'Add bookmark'),
-      onPressed: () => widget.lock.toggleMark(widget.story, v),
+      onPressed: () => widget.lock.toggleMark(_story, v),
     );
   }
 
@@ -172,7 +203,7 @@ class _ReadingPageState extends State<ReadingPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(widget.story.reference(v), style: serif(22, color: context.ink)),
+                Text(_story.reference(v), style: serif(22, color: context.ink)),
                 const SizedBox(height: 12),
                 if (v.notes.isNotEmpty)
                   Flexible(
@@ -193,7 +224,7 @@ class _ReadingPageState extends State<ReadingPage> {
                   icon: const Icon(Icons.bookmark),
                   label: Text(widget.lock.value.isMarked(v) ? tr('Lesezeichen entfernen', 'Remove bookmark') : tr('Lesezeichen setzen', 'Add bookmark')),
                   onPressed: () {
-                    widget.lock.toggleMark(widget.story, v);
+                    widget.lock.toggleMark(_story, v);
                     Navigator.pop(sheet);
                   },
                 ),

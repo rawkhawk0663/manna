@@ -141,23 +141,23 @@ class _ShellState extends State<Shell> {
     super.dispose();
   }
 
-  void _read() {
-    final t = Translation.of(_story.id);
-    final book = bookOf(_story.id);
-    final (String, VoidCallback)? next;
+  void _read() => Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: _reading),
+          builder: (_) => ReadingPage(lock: widget.lock, story: _story, next: _next, onStory: (s) => setState(() => _story = s)),
+        ),
+      );
+
+  /// Was nach [story] kommt, in derselben Übersetzung.
+  (String, VoidCallback)? _next(Story story) {
+    final t = Translation.of(story.id);
+    final book = bookOf(story.id);
     if (book >= 0) {
-      next = book + 1 < books.length ? (books[book + 1].name, () => _openBook(bookId(t, book + 1), chapter: 1)) : null;
-    } else {
-      final after = storyAfter(slugOf(_story.id), t);
-      next = after == null ? null : (tr('«${after.title}»', '‘${after.title}’'), () => _openNext(storyId(t, after.slug)));
+      return book + 1 < books.length ? (books[book + 1].name, () => _openBook(bookId(t, book + 1), chapter: 1)) : null;
     }
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        settings: const RouteSettings(name: _reading),
-        builder: (_) => ReadingPage(lock: widget.lock, story: _story, next: next?.$1, onNext: next?.$2),
-      ),
-    );
+    final after = storyAfter(slugOf(story.id), t);
+    return after == null ? null : (tr('«${after.title}»', '‘${after.title}’'), () => _openNext(storyId(t, after.slug)));
   }
 
   Future<void> _openBook(String id, {int? chapter}) async {
